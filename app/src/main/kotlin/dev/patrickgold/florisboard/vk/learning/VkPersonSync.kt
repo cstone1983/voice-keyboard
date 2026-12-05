@@ -94,6 +94,9 @@ object VkPersonSync {
                     ?.let { p.correction.autoCorrectStrength.set(it) }
             },
         ),
+        "look_back" to bool { it.correction.vkLookBack },
+        "recent_words_bar" to bool { it.correction.vkRecentWordsBar },
+        "changed_word_color" to int({ it.correction.vkChangedWordColor }, 0..5),
         "split_touch_correction" to bool { it.keyboard.vkSplitTouchCorrection },
         "split_touch_spread_percent" to int({ it.keyboard.vkSplitTouchSpreadPercent }, 0..40),
         "split_touch_lift_right_percent" to int({ it.keyboard.vkSplitTouchLiftRightPercent }, 0..60),

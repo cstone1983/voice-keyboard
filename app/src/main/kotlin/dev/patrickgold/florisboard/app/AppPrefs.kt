@@ -247,6 +247,24 @@ abstract class FlorisPreferenceModel : PreferenceModel() {
             key = "correction__remember_caps_lock_state",
             default = false,
         )
+        // Voice Keyboard: look-back autocorrect. Once a word has a word or two after it, it is judged
+        // again with the words on both sides (LookBackJudge), which catches typos Space left and real
+        // words in the wrong place ("of" for "if"). Follows the autocorrect switch and strength.
+        val vkLookBack = boolean(
+            key = "correction__vk_look_back",
+            default = true,
+        )
+        // The thin row above the strip that shows the last few words, the changed ones in a color, and
+        // puts a word back when it is tapped.
+        val vkRecentWordsBar = boolean(
+            key = "correction__vk_recent_words_bar",
+            default = true,
+        )
+        // Which of RecentWordsColors' swatches a changed word is shown in.
+        val vkChangedWordColor = int(
+            key = "correction__vk_changed_word_color",
+            default = 0,
+        )
     }
 
     val devtools = Devtools()

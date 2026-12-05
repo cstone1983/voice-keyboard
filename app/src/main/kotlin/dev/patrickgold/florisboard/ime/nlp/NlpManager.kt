@@ -37,6 +37,8 @@ import dev.patrickgold.florisboard.ime.media.emoji.EmojiSuggestionType
 import dev.patrickgold.florisboard.ime.media.emoji.emojiQuerySource
 import dev.patrickgold.florisboard.ime.nlp.han.HanShapeBasedLanguageProvider
 import dev.patrickgold.florisboard.ime.nlp.latin.LatinLanguageProvider
+import dev.patrickgold.florisboard.ime.nlp.latin.LookBackJudge
+import dev.patrickgold.florisboard.ime.nlp.latin.LookBackText
 import dev.patrickgold.florisboard.ime.nlp.math.Calculator
 import dev.patrickgold.florisboard.ime.nlp.math.MathSuggestionCandidate
 import dev.patrickgold.florisboard.ime.text.key.KeyVariation
@@ -284,6 +286,34 @@ class NlpManager(context: Context) {
         if (word.isEmpty()) return null
         val subtype = subtypeManager.activeSubtype
         return runBlocking { getSuggestionProvider(subtype) }.standaloneCapitalization(word, subtype)
+    }
+
+    /** The Latin provider, once [prepareLookBack] has found it; read without a lock at a word end. */
+    @Volatile
+    private var lookBackProvider: LatinLanguageProvider? = null
+
+    /**
+     * Voice Keyboard: loads or refreshes what look-back autocorrect reads, off the typing path (see
+     * [LatinLanguageProvider.prepareLookBack]). Called at every word end, so the next one finds it ready.
+     */
+    fun prepareLookBack() {
+        val subtype = subtypeManager.activeSubtype
+        scope.launch {
+            val latin = providers.withLock { it[LatinLanguageProvider.ProviderId] }?.provider as? LatinLanguageProvider
+                ?: return@launch
+            runCatching { latin.prepareLookBack(subtype) }
+            lookBackProvider = latin
+        }
+    }
+
+    /**
+     * Voice Keyboard: what look-back autocorrect would write over [window]'s word, which was [typed]
+     * with the fingers, or null to leave it. Never waits: null until [prepareLookBack] has run.
+     */
+    fun lookBack(window: LookBackText.Window, typed: String): String? {
+        val latin = lookBackProvider ?: return null
+        val level = LookBackJudge.Level.of(prefs.correction.autoCorrectStrength.get())
+        return runCatching { latin.lookBack(subtypeManager.activeSubtype, window, typed, level) }.getOrNull()
     }
 
     /** See [LatinLanguageProvider.writtenSmallMidSentence]; nothing is written small without that provider. */

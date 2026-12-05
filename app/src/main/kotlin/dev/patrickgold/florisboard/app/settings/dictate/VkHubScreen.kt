@@ -183,6 +183,20 @@ fun VkHubScreen() = FlorisScreen {
                 enabledIf = { prefs.suggestion.autoCorrect isEqualTo true },
             )
             SwitchPreference(
+                prefs.correction.vkLookBack,
+                title = "Fix earlier words",
+                summary = "Re-check the last words once you type the next ones",
+                iconSpaceReserved = true,
+                enabledIf = { prefs.suggestion.autoCorrect isEqualTo true },
+            )
+            SwitchPreference(
+                prefs.correction.vkRecentWordsBar,
+                title = "Recent words bar",
+                summary = "Show the last few words above the suggestions, changed ones in color",
+                iconSpaceReserved = true,
+                enabledIf = { prefs.correction.vkLookBack isEqualTo true },
+            )
+            SwitchPreference(
                 prefs.keyboard.vkSplitTouchCorrection,
                 icon = Icons.Default.ViewColumn,
                 title = "Split typing correction",

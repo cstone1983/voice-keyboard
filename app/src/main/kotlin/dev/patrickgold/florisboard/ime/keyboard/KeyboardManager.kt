@@ -143,6 +143,68 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
 
     val resources = KeyboardManagerResources()
     val activeState = ObservableKeyboardState.new()
+
+    /**
+     * Voice Keyboard: look-back autocorrect and the recent-words bar ([LookBackController]). Every
+     * change it makes is a silent correction like a Space fix: remembered so that changing it back counts
+     * as "not that", and kept out of the hand-fix window so it is never learned as a fix the person made.
+     */
+    val lookBack = LookBackController(object : LookBackController.Host {
+        override fun textBeforeCursor(n: Int): String? = editorInstance.textBeforeCursorFromEditor(n)
+        override fun replaceBeforeCursor(deleteCount: Int, text: String): Boolean {
+            editorInstance.autoSpace.setInactive()
+            editorInstance.phantomSpace.setInactive()
+            return editorInstance.replaceTextBeforeCursor(deleteCount, text)
+        }
+        override fun appKey(): String = editorInstance.activeInfo.packageName.orEmpty()
+        override fun mayChange(): Boolean = vkLookBackAllowed()
+        override fun judge(window: dev.patrickgold.florisboard.ime.nlp.latin.LookBackText.Window, typed: String): String? =
+            nlpManager.lookBack(window, typed)
+        override fun onChanged(inserted: String, replaced: String) {
+            vkRecentAutoCorrections.addLast(AutoCorrection(inserted = inserted, replaced = replaced))
+            while (vkRecentAutoCorrections.size > 20) vkRecentAutoCorrections.removeFirst()
+            // The next word end must not read this change as one made by hand.
+            vkWindow = null
+        }
+        override fun onPutBack(typed: String, wrong: String) {
+            vkWindow = null
+            lastTypedWord = null
+            if (activeState.isIncognitoMode) return
+            dev.patrickgold.florisboard.ime.nlp.latin.PersonalFixes.current().noteRejection(typed, wrong)
+            scope.launch(Dispatchers.IO) { dev.patrickgold.florisboard.ime.nlp.latin.PersonalFixes.save() }
+        }
+    })
+
+    /** True when look-back may change words in the current field. */
+    private fun vkLookBackAllowed(): Boolean {
+        if (!prefs.correction.vkLookBack.get()) return false
+        if (!prefs.suggestion.enabled.get() || !prefs.suggestion.autoCorrect.get()) return false
+        if (activeState.isIncognitoMode || !nlpManager.wordSuggestionsWanted()) return false
+        if (activeState.keyVariation == KeyVariation.PASSWORD ||
+            activeState.keyVariation == KeyVariation.EMAIL_ADDRESS ||
+            activeState.keyVariation == KeyVariation.URI
+        ) {
+            return false
+        }
+        val info = editorInstance.activeInfo
+        if (info.isRawInputEditor) return false
+        if (editorInstance.activeContent.selection.isSelectionMode) return false
+        return !dev.patrickgold.florisboard.vk.learning.VkLearning.isPrivateField(info.base)
+    }
+
+    /** A new field: look-back forgets the last one's words and gets its tables ready. */
+    fun vkLookBackStartField() {
+        lookBack.reset()
+        nlpManager.prepareLookBack()
+    }
+
+    /** The word end is written: let look-back have its turn, and get it ready for the next one. */
+    private fun vkLookBackAfterWordEnd() {
+        lookBack.afterWordEnd()
+        // A backspace now belongs to the Space's own fix, when it made one.
+        if (pendingAutoCorrection != null) lookBack.letUndoGo()
+        nlpManager.prepareLookBack()
+    }
     var smartbarVisibleDynamicActionsCount by mutableIntStateOf(0)
     private var lastToastReference = WeakReference<Toast>(null)
 
@@ -751,6 +813,14 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
         vkConfirmPendingUndo()
         val candidate = nlpManager.getAutoCommitCandidate(editorInstance.activeContent.composingText)
         vkNoteEditWindow(candidate?.text?.toString())
+        // Voice Keyboard: look-back remembers what was typed and what now stands. Only a word typed key by
+        // key may ever be changed by it.
+        val typedWord = editorInstance.activeContent.composingText
+        lookBack.noteWord(
+            typed = typedWord,
+            shown = candidate?.text?.toString() ?: typedWord,
+            eligible = TouchTrace.wasFullyTyped(typedWord),
+        )
         if (candidate != null) {
             commitAutoCorrection(candidate)
             lastTypedWord = null
@@ -855,6 +925,7 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
             // in [offerFinishedWordForLearning] then failed against text that no longer ends in it, and
             // the pair was silently dropped rather than recorded wrongly.
             lastTypedWord = picked
+            lookBack.notePlaced(picked)
         }
         // The composing word is being replaced wholesale, so its tap evidence no longer describes what is
         // in the editor (issue #242).
@@ -880,6 +951,7 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
         // A glide produces a whole word at once, so there are no per-character taps to reason about (#242).
         TouchTrace.reset()
         val text = fixCase(word)
+        lookBack.notePlaced(text)
         // A glide never passes through onInputKeyDown, so the emoji/GIF search interception there never
         // sees it — swiping a word while searching used to drop it into the app's text field instead of
         // the search box. Route it to the query the same way a typed character goes.
@@ -1305,6 +1377,12 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
         // And straight after an auto-correction it puts the typed word back (issue #295), which is the
         // fastest way out of a correction you did not want. A second one then deletes normally.
         if (undoAutoCorrection()) return
+        // Voice Keyboard: and straight after a word end that made a look-back change (and no fix of its
+        // own), it puts that word back.
+        if (lookBack.undoLast()) {
+            TouchTrace.reset()
+            return
+        }
         // Keep the tap evidence aligned with the word: a single-character backspace drops the last tap,
         // anything coarser (a whole word) invalidates the trace entirely (issue #242).
         if (unit == OperationUnit.CHARACTERS) {
@@ -1355,8 +1433,19 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
         // #283). A shortcut somebody invented is not a word they typed.
         vkConfirmPendingUndo()
         vkNoteEditWindow(null)
-        if (pendingSnippetTrigger() == null) offerFinishedWordForLearning()
+        val snippetPending = pendingSnippetTrigger() != null
+        if (!snippetPending) offerFinishedWordForLearning()
         TouchTrace.reset() // word boundary (issue #242)
+        // Voice Keyboard: the last word before Enter is the context the word in front of it was waiting
+        // for, so look-back has its turn now, before the line is sent. The last word itself stands as typed
+        // (see above: no swap in the instant a message goes).
+        if (!snippetPending) {
+            val last = editorInstance.activeContent.composingText
+            if (last.isNotEmpty()) {
+                lookBack.noteWord(typed = last, shown = last, eligible = false)
+                lookBack.afterWordEnd()
+            }
+        }
         val info = editorInstance.activeInfo
         val isShiftPressed = inputEventDispatcher.isPressed(KeyCode.SHIFT)
         if (editorInstance.tryPerformEnterCommitRaw()) {
@@ -1537,6 +1626,7 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
                 candidate != null) { /* Do nothing */ } else {
             editorInstance.commitText(KeyCode.SPACE.toChar().toString())
         }
+        vkLookBackAfterWordEnd()
     }
 
     /**
@@ -1622,6 +1712,7 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
                 candidate != null) { /* Do nothing */ } else {
             editorInstance.commitText(KeyCode.SPACE.toChar().toString())
         }
+        vkLookBackAfterWordEnd()
     }
 
     /**
@@ -2131,6 +2222,7 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
         if (data.code != KeyCode.DELETE) {
             pendingExpansion = null
             pendingAutoCorrection = null
+            lookBack.letUndoGo()
         }
         val windowController = FlorisImeService.windowControllerOrNull() ?: return@batchEdit
         // The keyboard's own fields (issue #424) — only one is ever open, and it takes the key first.
@@ -2378,6 +2470,7 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
                                         // the tap evidence (issues #242, #318).
                                         endOfWord()
                                         editorInstance.commitChar(text, spaceConfirmedCorrection)
+                                        vkLookBackAfterWordEnd()
                                     }
                                 }
                             }

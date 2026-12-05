@@ -33,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import dev.patrickgold.florisboard.app.FlorisPreferenceStore
 import dev.patrickgold.florisboard.dictate.DictatePromptsLayout
 import dev.patrickgold.florisboard.ime.media.emoji.emojiRowVisible
+import dev.patrickgold.florisboard.ime.smartbar.RecentWordsBarHeight
+import dev.patrickgold.florisboard.ime.smartbar.recentWordsBarVisible
 import dev.patrickgold.florisboard.ime.nlp.NlpInlineAutofill
 import dev.patrickgold.florisboard.ime.smartbar.ExtendedActionsPlacement
 import dev.patrickgold.florisboard.ime.smartbar.InlineSuggestionsChipMargin
@@ -160,8 +162,10 @@ object FlorisImeSizing {
         // [smartbarHeight] tall. Asked through the very predicate the row itself uses, so the two can
         // never disagree — a panel one row off is a keyboard that jumps when it opens.
         val emojiRowHeight = if (emojiRowVisible()) smartbarHeight else 0.dp
+        // And the look-back recent-words bar above the strip, through the bar's own predicate.
+        val recentWordsHeight = if (recentWordsBarVisible()) RecentWordsBarHeight else 0.dp
         return keyboardRowBaseHeight * rowCount.coerceAtLeast(4) + smartbarUiHeight() +
-            promptRowHeight + emojiRowHeight
+            promptRowHeight + emojiRowHeight + recentWordsHeight
     }
 }
 

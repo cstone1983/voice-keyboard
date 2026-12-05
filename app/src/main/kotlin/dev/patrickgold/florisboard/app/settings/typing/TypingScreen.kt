@@ -44,6 +44,7 @@ import dev.patrickgold.florisboard.ime.keyboard.DoubleSpaceAction
 import dev.patrickgold.florisboard.ime.keyboard.IncognitoMode
 import dev.patrickgold.florisboard.ime.nlp.SpellingLanguageMode
 import dev.patrickgold.florisboard.ime.nlp.latin.AutoCorrectStrength
+import dev.patrickgold.florisboard.ime.smartbar.RecentWordsColors
 import dev.patrickgold.florisboard.lib.compose.FlorisHyperlinkText
 import dev.patrickgold.florisboard.lib.compose.FlorisScreen
 import dev.patrickgold.jetpref.datastore.model.collectAsState
@@ -52,6 +53,7 @@ import dev.patrickgold.jetpref.datastore.ui.ListPreference
 import dev.patrickgold.jetpref.datastore.ui.Preference
 import dev.patrickgold.jetpref.datastore.ui.PreferenceGroup
 import dev.patrickgold.jetpref.datastore.ui.SwitchPreference
+import dev.patrickgold.jetpref.datastore.ui.listPrefEntries
 import org.florisboard.lib.android.AndroidVersion
 import org.florisboard.lib.compose.stringRes
 
@@ -101,6 +103,37 @@ fun TypingScreen() = FlorisScreen {
                 enabledIf = {
                     prefs.suggestion.enabled isEqualTo true &&
                         prefs.suggestion.autoCorrect isEqualTo true
+                },
+            )
+            SwitchPreference(
+                prefs.correction.vkLookBack,
+                modifier = Modifier.settingsSearchAnchor("pref__correction__vk_look_back__label"),
+                title = stringRes(R.string.pref__correction__vk_look_back__label),
+                summary = stringRes(R.string.pref__correction__vk_look_back__summary),
+                enabledIf = {
+                    prefs.suggestion.enabled isEqualTo true &&
+                        prefs.suggestion.autoCorrect isEqualTo true
+                },
+            )
+            SwitchPreference(
+                prefs.correction.vkRecentWordsBar,
+                modifier = Modifier.settingsSearchAnchor("pref__correction__vk_recent_words_bar__label"),
+                title = stringRes(R.string.pref__correction__vk_recent_words_bar__label),
+                summary = stringRes(R.string.pref__correction__vk_recent_words_bar__summary),
+                enabledIf = { prefs.correction.vkLookBack isEqualTo true },
+            )
+            ListPreference(
+                prefs.correction.vkChangedWordColor,
+                modifier = Modifier.settingsSearchAnchor("pref__correction__vk_changed_word_color__label"),
+                title = stringRes(R.string.pref__correction__vk_changed_word_color__label),
+                entries = listPrefEntries {
+                    RecentWordsColors.swatches.forEachIndexed { index, swatch ->
+                        entry(key = index, label = stringRes(swatch.name))
+                    }
+                },
+                enabledIf = {
+                    prefs.correction.vkLookBack isEqualTo true &&
+                        prefs.correction.vkRecentWordsBar isEqualTo true
                 },
             )
             SwitchPreference(

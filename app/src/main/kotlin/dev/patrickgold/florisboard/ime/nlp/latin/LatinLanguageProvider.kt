@@ -1050,6 +1050,108 @@ class LatinLanguageProvider(context: Context) : SpellingProvider, SuggestionProv
         return d * PersonalFixes.current().distanceFactor(a, b)
     }
 
+    // --- Voice Keyboard: look-back autocorrect ----------------------------------------------------
+
+    /**
+     * Everything [lookBack] reads, gathered off the typing path by [prepareLookBack] so the judgement
+     * itself can run at a word end without waiting on a lock, a file or the database. At most one word
+     * old: the personal pairs and learned words it holds were read at the previous word end.
+     */
+    private class LookBackTables(
+        val lang: String,
+        val index: LowerIndex,
+        val bigrams: NgramIndex,
+        val trigrams: NgramIndex,
+        val personalPairs: Map<String, Int>,
+        val learned: LearnedSnapshot?,
+        val userWords: Set<String>,
+    )
+
+    @Volatile
+    private var lookBackTables: LookBackTables? = null
+
+    /** Loads or refreshes what [lookBack] needs for [subtype]'s language. Cheap once the tables are in. */
+    suspend fun prepareLookBack(subtype: Subtype) {
+        val lang = dictLangFor(subtype)
+        val index = lang?.let { lowerIndexForLang(it) }
+        if (lang == null || index == null || index.freq.isEmpty()) {
+            lookBackTables = null
+            return
+        }
+        lookBackTables = LookBackTables(
+            lang = lang,
+            index = index,
+            bigrams = bigramsFor(subtype),
+            trigrams = trigramsFor(subtype),
+            personalPairs = if (prefs.wordLearningIsOn) {
+                runCatching { LearnedWordsStore.bigrams(appContext, lang) }.getOrNull().orEmpty()
+            } else {
+                emptyMap()
+            },
+            learned = learnedSnapshotFor(subtype),
+            userWords = userVocabularyFor(subtype)?.lowercase.orEmpty(),
+        )
+    }
+
+    /**
+     * Judges one word again with the words on both sides of it ([LookBackJudge]) and returns what to
+     * write in its place, in the case it was written in, or null to leave it. Never blocks: before
+     * [prepareLookBack] has run for [subtype]'s language it simply answers null.
+     *
+     * Words that are the person's own (their dictionary, or learned often enough to be suggested) are
+     * left alone, and so are names: a candidate the dictionary only knows with a capital is not one.
+     */
+    fun lookBack(
+        subtype: Subtype,
+        window: LookBackText.Window,
+        typed: String,
+        level: LookBackJudge.Level,
+    ): String? {
+        val t = lookBackTables ?: return null
+        if (t.lang != dictLangFor(subtype)) return null
+        val index = t.index
+        val shown = window.target.text
+        val learnedFloor = WordLearningGate.scoreFloorFor(WordLearningGate.SIGHTINGS_FOR_SUGGESTIONS)
+        fun isOwn(word: String): Boolean =
+            word.lowercase() in t.userWords || (t.learned?.scoreOfKey(index.fold(word)) ?: 0.0) >= learnedFloor
+        if (isOwn(shown) || isOwn(typed)) return null
+
+        val fixes = PersonalFixes.current()
+        val model = LookBackJudge.TableModel(
+            words = { key ->
+                val spelling = index.canonical[key]
+                // A word the dictionary only writes with a capital is a name: never written in by guess.
+                if (spelling == null || (spelling.firstOrNull()?.isUpperCase() == true && !isPronounI(spelling))) {
+                    0
+                } else {
+                    index.freq[key] ?: 0
+                }
+            },
+            bigrams = t.bigrams,
+            trigrams = t.trigrams,
+            alphabet = index.alphabet,
+            sqDistance = ::personalSqDistance,
+            personalPairs = { a, b -> t.personalPairs["$a $b"] ?: 0 },
+            personalBlocked = { typedWord, candidate -> fixes.isBlocked(typedWord, candidate) },
+        )
+        val change = LookBackJudge.judge(
+            left2 = window.left2?.let(index::fold),
+            left1 = window.left1?.let(index::fold),
+            shown = index.fold(shown),
+            typed = index.fold(typed),
+            right1 = window.right1?.let(index::fold),
+            right2 = window.right2?.let(index::fold),
+            model = model,
+            level = level,
+        ) ?: return null
+        val spelling = index.canonical[change.word] ?: change.word
+        return if (isPronounI(spelling)) spelling else LookBackText.matchCase(spelling, shown)
+    }
+
+    /** "I" and its contractions, the one capitalised spelling look-back may write. */
+    private fun isPronounI(spelling: String): Boolean =
+        spelling == "I" || (spelling.length > 1 && spelling[0] == 'I' && (spelling[1] == '\'' || spelling[1] == '’'))
+
     // --- Next-word prediction (issue #245) ----------------------------------------------------------
 
     /**

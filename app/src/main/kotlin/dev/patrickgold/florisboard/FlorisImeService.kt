@@ -409,6 +409,8 @@ class FlorisImeService : LifecycleInputMethodService() {
             // the field it was opened on, so a new field ends it without a last write, which would land in
             // the wrong place. A restart of the same field (an app changing its input type) leaves them.
             if (!restarting) keyboardManager.closeInternalFields(finishTranslate = false)
+            // Voice Keyboard: look-back's remembered words belong to the field they were typed in.
+            if (!restarting) keyboardManager.vkLookBackStartField()
             if (activeState.imeUiMode != ImeUiMode.CLIPBOARD || prefs.clipboard.historyHideOnNextTextField.get()) {
                 activeState.imeUiMode = ImeUiMode.TEXT
             }

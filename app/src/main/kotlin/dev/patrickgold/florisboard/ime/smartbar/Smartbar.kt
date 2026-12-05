@@ -137,6 +137,11 @@ fun Smartbar(showPromptRow: Boolean = true) {
             if (showDictatePromptRow) {
                 DictatePromptRow(dictatePrompts)
             }
+            // Look-back autocorrect's recent-words bar, right above the strip. Not while one of the
+            // keyboard's own fields is open: its words are about the app's text, not the field's.
+            if (showPromptRow && recentWordsBarVisible()) {
+                RecentWordsBar()
+            }
             when (extendedActionsPlacement) {
                 ExtendedActionsPlacement.ABOVE_CANDIDATES -> {
                     SnyggColumn(FlorisImeUi.Smartbar.elementName) {

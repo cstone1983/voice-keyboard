@@ -725,6 +725,17 @@
     <string name="pref__suggestion__auto_correct__label" comment="Preference title">Auto-correct</string>
     <string name="pref__suggestion__auto_correct__summary" comment="Preference summary">Automatically fix typos when you type a space</string>
     <string name="pref__correction__auto_correct_strength__label" comment="Preference title. How readily auto-correct replaces a word on its own.">Auto-correct strength</string>
+    <string name="pref__correction__vk_look_back__label" comment="Preference title. Autocorrect looks again at the last words once the next words are typed.">Fix earlier words</string>
+    <string name="pref__correction__vk_look_back__summary" comment="Preference summary for the look-back autocorrect switch.">Once you type a word or two more, re-check the words before them with both sides of context, and fix typos and wrong words (like \"of\" for \"if\")</string>
+    <string name="pref__correction__vk_recent_words_bar__label" comment="Preference title. A thin bar above the suggestions showing the last few words.">Recent words bar</string>
+    <string name="pref__correction__vk_recent_words_bar__summary" comment="Preference summary for the recent words bar.">A thin row above the suggestions shows your last few words, changed ones in color. Tap a colored word to put back what you typed</string>
+    <string name="pref__correction__vk_changed_word_color__label" comment="Preference title. The color a changed word is shown in.">Changed word color</string>
+    <string name="vk__changed_word_color__amber">Amber</string>
+    <string name="vk__changed_word_color__blue">Blue</string>
+    <string name="vk__changed_word_color__green">Green</string>
+    <string name="vk__changed_word_color__pink">Pink</string>
+    <string name="vk__changed_word_color__orange">Orange</string>
+    <string name="vk__changed_word_color__purple">Purple</string>
     <string name="enum__auto_correct_strength__cautious" comment="Option of the auto-correct strength setting">Cautious</string>
     <string name="enum__auto_correct_strength__cautious__description" comment="Description of the cautious auto-correct strength">Only fixes an obvious slip of the finger. Unusual spellings are never touched.</string>
     <string name="enum__auto_correct_strength__balanced" comment="Option of the auto-correct strength setting; this is the default">Balanced</string>

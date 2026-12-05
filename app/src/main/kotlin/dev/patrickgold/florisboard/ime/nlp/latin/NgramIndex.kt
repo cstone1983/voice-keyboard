@@ -143,6 +143,23 @@ class NgramIndex private constructor(
         }
     }
 
+    /**
+     * The summed count of every key that begins with `"$prefix "`: how often anything followed
+     * [prefix], the denominator of P(next | prefix) for look-back autocorrect ([LookBackJudge]).
+     * A walk of the prefix's range, which is a handful of entries for most words.
+     */
+    fun sumWithPrefix(prefix: String): Long {
+        if (size == 0) return 0L
+        val needle = "$prefix ".toByteArray(Charsets.UTF_8)
+        var i = lowerBound(needle)
+        var sum = 0L
+        while (i < size && startsWith(i, needle)) {
+            sum += counts[i]
+            i++
+        }
+        return sum
+    }
+
     /** Index of [needle], or -1. */
     private fun search(needle: ByteArray, len: Int): Int {
         var lo = 0
