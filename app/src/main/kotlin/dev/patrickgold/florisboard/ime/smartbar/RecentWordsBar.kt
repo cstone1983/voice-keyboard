@@ -62,7 +62,8 @@ object RecentWordsColors {
 }
 
 /** The bar's height: well under the strip's, it only has to hold one line of small text. */
-val RecentWordsBarHeight: Dp get() = FlorisImeSizing.smartbarHeight * 0.6f
+val RecentWordsBarHeight: Dp
+    @Composable get() = FlorisImeSizing.smartbarHeight * 0.6f
 
 private val RecentWordsFontSize = 12.sp
 
