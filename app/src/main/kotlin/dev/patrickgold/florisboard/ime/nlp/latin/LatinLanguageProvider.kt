@@ -50,6 +50,7 @@ import org.florisboard.lib.android.readText
 import org.florisboard.lib.kotlin.guardedByLock
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.ln
+import kotlin.math.roundToInt
 
 class LatinLanguageProvider(context: Context) : SpellingProvider, SuggestionProvider, LearningProvider {
     companion object {
@@ -2144,6 +2145,13 @@ class LatinLanguageProvider(context: Context) : SpellingProvider, SuggestionProv
         // one arrives, but the stages below are plain loops that would otherwise run to the end regardless.
         currentCoroutineContext().ensureActive()
 
+        // Everything above is offered for a reason of its own (the person's learned fix, a shortcut, a
+        // restored spelling, what the sentence expects): no slip reading may overtake it (see the end).
+        val pinnedKeys = HashSet<String>(out.keys)
+        // The readings of a slip in what was typed (wrong first letter included), kept apart until the end,
+        // where they are ranked together with the words that start with exactly what was typed.
+        val slipCandidates = LinkedHashMap<String, SuggestionCandidate>()
+
         val data = wordDataFor(subtype)
         // Prefix matching happens on the stored spellings, so an Arabic writer typing ان or a French
         // writer typing ho would miss أنا and hôte. Where the fold changes the lookup spelling, compare
@@ -2221,6 +2229,7 @@ class LatinLanguageProvider(context: Context) : SpellingProvider, SuggestionProv
                     out.clear()
                     for (g in guesses) {
                         val text = cased(g)
+                        pinnedKeys.add(text.lowercase())
                         out[text.lowercase()] = WordSuggestionCandidate(
                             text = text,
                             confidence = (index.freq[index.fold(g)] ?: 0) / 255.0,
@@ -2230,6 +2239,30 @@ class LatinLanguageProvider(context: Context) : SpellingProvider, SuggestionProv
                     }
                     for ((k, v) in rest) if (out.size < maxCandidateCount) out.putIfAbsent(k, v)
                 }
+            }
+        }
+
+        // The same question for a word that is a word, or too short to correct: "tea" on the way to "year",
+        // "gelp" is not a word but "hel" is. The walk only reads the letters as typed, so the longer words
+        // the taps or letters probably meant are read too and ranked against it at the end. Never applied
+        // by Space: the word is not finished.
+        if (!mayCorrect && word.length >= 2 && isDictionaryJudgeable(word)) {
+            currentCoroutineContext().ensureActive()
+            val prevWord = previousWordOf(content, index)
+            val ctx = bigramContextScore(prevWord, if (prevWord != null) bigramsFor(subtype) else NgramIndex.EMPTY)
+            for (g in completionsFor(word, subtype, index, maxCandidateCount, ctx)) {
+                if (g.startsWith(word, ignoreCase = true)) continue
+                val text = cased(g)
+                if (out.containsKey(text.lowercase())) continue
+                slipCandidates.putIfAbsent(
+                    text.lowercase(),
+                    WordSuggestionCandidate(
+                        text = text,
+                        confidence = (index.freq[index.fold(g)] ?: 0) / 255.0,
+                        isEligibleForAutoCommit = false,
+                        sourceProvider = this,
+                    ),
+                )
             }
         }
 
@@ -2306,6 +2339,7 @@ class LatinLanguageProvider(context: Context) : SpellingProvider, SuggestionProv
             // precisely because it looks deliberate, never appears in the strip at all, so there is nothing
             // to long-press to teach it (issue #241).
             if (corrections.isNotEmpty() && (allowAutoCommit || !hadCandidatesBefore)) {
+                pinnedKeys.add(word.lowercase())
                 out.putIfAbsent(
                     word.lowercase(),
                     WordSuggestionCandidate(
@@ -2329,6 +2363,7 @@ class LatinLanguageProvider(context: Context) : SpellingProvider, SuggestionProv
                 val eligible = autoCorrectOn && !slotClaimed && split.third >= SPLIT_AUTO_FREQ &&
                     leadFreq < split.third && !fixModel.isBlocked(word, text)
                 splitClaimed = eligible
+                pinnedKeys.add(text.lowercase())
                 out.putIfAbsent(
                     text.lowercase(),
                     WordSuggestionCandidate(text = text, confidence = split.third / 255.0, isEligibleForAutoCommit = eligible, sourceProvider = this),
@@ -2340,6 +2375,7 @@ class LatinLanguageProvider(context: Context) : SpellingProvider, SuggestionProv
             val personalFixes = personalCorrectionsFor(word, subtype, index)
             personalFixes.forEachIndexed { i, correction ->
                 val text = cased(correction)
+                pinnedKeys.add(text.lowercase())
                 out.putIfAbsent(
                     text.lowercase(),
                     WordSuggestionCandidate(
@@ -2356,7 +2392,9 @@ class LatinLanguageProvider(context: Context) : SpellingProvider, SuggestionProv
             offers.forEach { correction ->
                 val text = cased(correction)
                 val freq = index.freq[index.fold(correction)] ?: 0
-                out.putIfAbsent(
+                // A fix that is already offered keeps the entry it has, as it always did.
+                if (out.containsKey(text.lowercase())) return@forEach
+                slipCandidates.putIfAbsent(
                     text.lowercase(),
                     WordSuggestionCandidate(
                         text = text,
@@ -2370,6 +2408,28 @@ class LatinLanguageProvider(context: Context) : SpellingProvider, SuggestionProv
                     ),
                 )
             }
+        }
+
+        // One strip from both lists (wrong-first-letter fix): the slip readings used to follow every word
+        // that starts with exactly what was typed, so a slip on the first letter put the meant word off
+        // screen. Ranked together instead, by frequency, a slip paying [CorrectionReaders.SLIP_MARGIN] for
+        // having changed what was typed; see FirstLetterSlipEvalTest. Nothing here changes what Space takes:
+        // there is at most one eligible candidate, and it is kept in the strip below.
+        if (slipCandidates.isNotEmpty()) {
+            val exactKeys = out.keys.toList()
+            fun strength(c: SuggestionCandidate) = (c.confidence * 255).roundToInt()
+            val order = CorrectionReaders.blend(
+                exact = exactKeys,
+                exactScore = { k -> if (k in pinnedKeys) Int.MAX_VALUE else strength(out.getValue(k)) },
+                slips = slipCandidates.keys.toList(),
+                slipFreq = { k -> strength(slipCandidates.getValue(k)) },
+                slots = maxCandidateCount,
+            ).toMutableList()
+            val all = LinkedHashMap<String, SuggestionCandidate>(out).apply { slipCandidates.forEach { (k, v) -> putIfAbsent(k, v) } }
+            val eligibleKey = all.entries.firstOrNull { it.value.isEligibleForAutoCommit }?.key
+            if (eligibleKey != null && eligibleKey !in order && order.isNotEmpty()) order[order.lastIndex] = eligibleKey
+            out.clear()
+            for (k in order) out[k] = all.getValue(k)
         }
 
         // A name with a dot inside it, `my.company` or `internal.domain` (discussion #445). The break

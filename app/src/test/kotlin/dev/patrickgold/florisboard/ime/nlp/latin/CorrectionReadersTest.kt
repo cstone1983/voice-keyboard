@@ -110,4 +110,47 @@ class CorrectionReadersTest {
         assertEquals("beau", CorrectionReaders.withCompletions(listOf("beau"), listOf("because")) { freqOf[it] ?: 0 }.first())
         assertEquals(listOf("because"), CorrectionReaders.withCompletions(emptyList(), listOf("because")) { freqOf[it] ?: 0 })
     }
+
+    // ── blend: slip readings ranked with the exact completions (wrong-first-letter fix) ───────────────
+
+    private val blendFreq = mapOf(
+        "team" to 210, "teach" to 190, "tea" to 180, "year" to 245, "yeah" to 200, "rare" to 120,
+        "a" to 250, "b" to 250, "c" to 250, "lead" to 150, "common" to 250,
+    )
+    private fun bf(w: String) = blendFreq[w] ?: 0
+    private fun blend(exact: List<String>, slips: List<String>, pinned: Set<String> = emptySet(), slots: Int = 8) =
+        CorrectionReaders.blend(exact, { if (it in pinned) Int.MAX_VALUE else bf(it) }, slips, ::bf, slots, margin = 30)
+
+    @Test
+    fun aMuchCommonerSlipGoesAheadOfRarerExactWords() {
+        assertEquals(listOf("year", "team", "teach", "tea"), blend(listOf("team", "teach", "tea"), listOf("year")))
+    }
+
+    @Test
+    fun aSlipNotCommonerByTheMarginWaitsItsTurn() {
+        // yeah is 200: 170 after the margin, behind team (210), teach (190) and tea (180).
+        assertEquals(listOf("team", "teach", "tea", "yeah"), blend(listOf("team", "teach", "tea"), listOf("yeah")))
+    }
+
+    @Test
+    fun aPinnedEntryIsNeverOvertaken() {
+        assertEquals(listOf("tea", "year", "team"), blend(listOf("tea", "team"), listOf("year"), pinned = setOf("tea")))
+    }
+
+    @Test
+    fun theFirstExactWordStaysInTheFirstThree() {
+        assertEquals(listOf("a", "b", "rare", "c"), blend(listOf("rare"), listOf("a", "b", "c")))
+    }
+
+    @Test
+    fun slipsKeepTheirOwnOrder() {
+        // The first fix leads the fixes even when a commoner completion follows it.
+        val out = blend(listOf("team"), listOf("lead", "common"))
+        assertTrue(out.indexOf("lead") < out.indexOf("common"), out.toString())
+    }
+
+    @Test
+    fun theStripIsCutToItsSlotsWithoutRepeats() {
+        assertEquals(listOf("year", "team"), blend(listOf("team", "year", "tea"), listOf("year", "team"), slots = 2))
+    }
 }

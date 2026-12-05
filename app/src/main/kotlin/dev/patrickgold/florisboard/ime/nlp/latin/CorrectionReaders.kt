@@ -107,8 +107,13 @@ internal object CorrectionReaders {
         return TouchReading(words = ranked.map { it.key }, topCost = costs[ranked.first().key])
     }
 
-    /** How many of a prefix reading's most frequent words are considered as completions of it. */
-    private const val COMPLETIONS_PER_READING = 2
+    /**
+     * How many of a prefix reading's most frequent words are considered as completions of it. Four rather
+     * than two since the wrong-first-letter fix: with the readings ranked against the exact completions,
+     * the meant word reached the strip at all for 43.8 % of half-typed first-letter slips against 39.1 %,
+     * and 83.4 % of other half-typed slips against 78.0 % (`FirstLetterSlipEvalTest`).
+     */
+    private const val COMPLETIONS_PER_READING = 4
 
     /**
      * Longer words the taps may be the *beginning* of, as folded keys, best first (issue #381).
@@ -239,6 +244,65 @@ internal object CorrectionReaders {
         out.addAll(fixes)
         out.addAll(completions)
         return out.toList()
+    }
+
+    /** How much commoner a slip reading must be than a word that starts with exactly what was typed. */
+    const val SLIP_MARGIN = 30
+
+    /** The first word that starts with exactly what was typed never sits further right than this. */
+    const val EXACT_WITHIN = 3
+
+    /**
+     * One strip for a word still being typed, from two lists: what starts with exactly the typed letters
+     * ([exact], in the walk's order) and what the letters were probably a slip for ([slips], best first:
+     * the fixes, then the completions of the readings, wrong first letter included).
+     *
+     * They used to be concatenated, exact first, so a slip on the first letter put the intended word at
+     * slot 6 or later, off screen, behind five rare words that began with the wrong letter. Here both are
+     * ranked on one scale, word frequency: an exact word scores [exactScore], a slip its frequency less
+     * [margin], the price of having had to change what was typed. Each list keeps its own order, so the
+     * first fix still leads the fixes (the word the silent swap is decided about), and an entry whose
+     * [exactScore] is [Int.MAX_VALUE] is never overtaken (the user's learned fix, a shortcut, the typed
+     * word kept for undoing a correction). The first exact word always stays within [EXACT_WITHIN], so a
+     * rare word typed correctly is never pushed out of sight. Nothing here decides what Space applies.
+     */
+    fun blend(
+        exact: List<String>,
+        exactScore: (String) -> Int,
+        slips: List<String>,
+        slipFreq: (String) -> Int,
+        slots: Int,
+        margin: Int = SLIP_MARGIN,
+    ): List<String> {
+        val out = ArrayList<String>(slots)
+        val seen = HashSet<String>()
+        var i = 0
+        var j = 0
+        var exactPlaced = false
+        while (out.size < slots) {
+            while (i < exact.size && exact[i] in seen) i++
+            while (j < slips.size && slips[j] in seen) j++
+            val e = exact.getOrNull(i)
+            val s = slips.getOrNull(j)
+            val takeSlip = when {
+                s == null && e == null -> break
+                e == null -> true
+                s == null -> false
+                !exactPlaced && out.size >= EXACT_WITHIN - 1 -> false
+                else -> exactScore(e) != Int.MAX_VALUE && slipFreq(s) - margin > exactScore(e)
+            }
+            if (takeSlip) {
+                out.add(s!!)
+                seen.add(s)
+                j++
+            } else {
+                out.add(e!!)
+                seen.add(e)
+                if (exactScore(e) != Int.MAX_VALUE) exactPlaced = true
+                i++
+            }
+        }
+        return out
     }
 
     /**
