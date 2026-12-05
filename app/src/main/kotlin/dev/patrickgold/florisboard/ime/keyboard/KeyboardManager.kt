@@ -952,6 +952,7 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
         TouchTrace.reset()
         val text = fixCase(word)
         lookBack.notePlaced(text)
+        lookBack.noteActivity()
         // A glide never passes through onInputKeyDown, so the emoji/GIF search interception there never
         // sees it — swiping a word while searching used to drop it into the app's text field instead of
         // the search box. Route it to the query the same way a typed character goes.
@@ -2217,6 +2218,8 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
     }
 
     override fun onInputKeyUp(data: KeyData) = activeState.batchEdit {
+        // Voice Keyboard: any key keeps the recent-words bar's words up for another few seconds.
+        lookBack.noteActivity()
         // Both undos last exactly one keystroke: anything but a plain backspace lets them go, and the
         // expansion and the correction re-arm themselves further down (issues #283, #295).
         if (data.code != KeyCode.DELETE) {

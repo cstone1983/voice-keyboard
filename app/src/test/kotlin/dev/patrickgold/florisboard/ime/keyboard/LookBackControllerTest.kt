@@ -143,4 +143,14 @@ class LookBackControllerTest {
         c.type(host, "time")
         assertEquals("do you gave time ", host.text)
     }
+
+    @Test
+    fun `every word end and keystroke restarts the bar's timeout`() {
+        val host = FakeHost()
+        val c = LookBackController(host)
+        c.noteActivity(at = 5L)
+        assertEquals(5L, c.lastActivity.value)
+        c.type(host, "do")
+        assertTrue(c.lastActivity.value > 5L)
+    }
 }

@@ -72,6 +72,20 @@ class LookBackController(private val host: Host) {
     private val _recent = MutableStateFlow<List<RecentWord>>(emptyList())
     val recent: StateFlow<List<RecentWord>> = _recent.asStateFlow()
 
+    private val _lastActivity = MutableStateFlow(0L)
+
+    /**
+     * When the person last touched the keyboard (a key, a glide, a tap in the bar), in wall-clock
+     * milliseconds. The bar clears its words [BAR_TIMEOUT_MS] after it: a message sent with the app's own
+     * button empties the field without a word end, so nothing else would tell the bar its words are gone.
+     */
+    val lastActivity: StateFlow<Long> = _lastActivity.asStateFlow()
+
+    /** A keystroke, a glide or a tap: restarts the bar's timeout. */
+    fun noteActivity(at: Long = System.currentTimeMillis()) {
+        _lastActivity.value = at
+    }
+
     /**
      * A word just ended: [typed] is what the fingers wrote, [shown] what stands now (a Space fix, or
      * [typed]). [eligible] is false for anything look-back must never change.
@@ -215,16 +229,20 @@ class LookBackController(private val host: Host) {
     }
 
     private fun publish(aligned: List<Aligned>, tokens: List<LookBackText.Token>) {
+        noteActivity()
         _recent.value = aligned.takeLast(BAR_WORDS).map { (rec, ti) ->
             RecentWord(id = rec.id, text = tokens[ti].text, changed = rec.changed)
         }
     }
 
-    private companion object {
-        const val SNAPSHOT = 240
-        const val MAX_TAIL = 160
-        const val MAX_RECS = 12
-        const val MAX_LOOKS = 2
-        const val BAR_WORDS = 5
+    companion object {
+        /** How long the bar keeps its words after the last keystroke. */
+        const val BAR_TIMEOUT_MS = 10_000L
+
+        private const val SNAPSHOT = 240
+        private const val MAX_TAIL = 160
+        private const val MAX_RECS = 12
+        private const val MAX_LOOKS = 2
+        private const val BAR_WORDS = 5
     }
 }

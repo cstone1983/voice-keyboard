@@ -23,7 +23,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -37,9 +41,11 @@ import dev.patrickgold.florisboard.app.FlorisPreferenceStore
 import dev.patrickgold.florisboard.editorInstance
 import dev.patrickgold.florisboard.ime.editor.InputAttributes
 import dev.patrickgold.florisboard.ime.keyboard.FlorisImeSizing
+import dev.patrickgold.florisboard.ime.keyboard.LookBackController
 import dev.patrickgold.florisboard.ime.theme.FlorisImeUi
 import dev.patrickgold.florisboard.keyboardManager
 import dev.patrickgold.jetpref.datastore.model.collectAsState
+import kotlinx.coroutines.delay
 import org.florisboard.lib.snygg.ui.rememberSnyggThemeQuery
 
 /**
@@ -101,7 +107,22 @@ fun RecentWordsBar() {
     val prefs by FlorisPreferenceStore
     val context = LocalContext.current
     val keyboardManager by context.keyboardManager()
-    val words by keyboardManager.lookBack.recent.collectAsState()
+    val allWords by keyboardManager.lookBack.recent.collectAsState()
+    // The words clear a few seconds after the last keystroke, so a sent message does not linger. The row
+    // keeps its height, so the keyboard does not jump.
+    val lastActivity by keyboardManager.lookBack.lastActivity.collectAsState()
+    var expired by remember {
+        mutableStateOf(System.currentTimeMillis() - lastActivity >= LookBackController.BAR_TIMEOUT_MS)
+    }
+    LaunchedEffect(allWords, lastActivity) {
+        val left = lastActivity + LookBackController.BAR_TIMEOUT_MS - System.currentTimeMillis()
+        expired = left <= 0
+        if (left > 0) {
+            delay(left)
+            expired = true
+        }
+    }
+    val words = if (expired) emptyList() else allWords
     val colorIndex by prefs.correction.vkChangedWordColor.collectAsState()
     val changedColor = RecentWordsColors.of(colorIndex).color
     val plainColor = rememberSnyggThemeQuery(FlorisImeUi.SmartbarCandidateWordText.elementName)
