@@ -278,8 +278,18 @@ object PersonalFixes {
     @Volatile private var model = PersonalFixModel()
     private var savedAt = 0
 
+    /**
+     * Where the fixes are kept. Until this is called there is no file to read, so [current] hands out an
+     * empty model; a sync that ran then (from the settings, before the keyboard was ever shown) read that
+     * as "every fix deleted here" and deleted them everywhere. So the app attaches at start, the sync
+     * attaches before it reads, and a model read before the first attach is dropped and read again.
+     */
+    @Synchronized
     fun attach(context: android.content.Context) {
-        if (dir == null) dir = File(context.applicationContext.filesDir, "vk_learning")
+        if (dir != null) return
+        dir = File(context.applicationContext.filesDir, "vk_learning")
+        // Read before there was a file: empty, not this person's fixes. Never save it over the file.
+        loadedFor = null
     }
 
     @Synchronized

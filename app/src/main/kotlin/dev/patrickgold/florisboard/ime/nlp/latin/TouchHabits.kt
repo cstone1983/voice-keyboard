@@ -179,8 +179,12 @@ object TouchHabits {
     @Volatile private var model = TouchHabitModel()
     private var savedAt = 0
 
+    /** Where the habits are kept; a model read before the first attach was empty and is read again (see [PersonalFixes.attach]). */
+    @Synchronized
     fun attach(context: android.content.Context) {
-        if (dir == null) dir = File(context.applicationContext.filesDir, "vk_learning")
+        if (dir != null) return
+        dir = File(context.applicationContext.filesDir, "vk_learning")
+        loadedFor = null
     }
 
     fun enabled(): Boolean = prefs.keyboard.vkTouchHabits.get()

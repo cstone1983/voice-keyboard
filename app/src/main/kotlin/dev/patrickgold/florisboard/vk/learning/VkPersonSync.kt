@@ -172,6 +172,10 @@ object VkPersonSync {
         if (!enabled()) return Result.OFF
         val api = VkLearningApi.forActiveServer(prefs) ?: return Result.NO_SERVER
         val who = VkPersonFiles.personKey() ?: return Result.NO_PERSON
+        // Read this person's fixes and habits from their files, never an empty stand-in: an empty list
+        // here means "all deleted on this device" to the merge, which then deletes them on the server.
+        dev.patrickgold.florisboard.ime.nlp.latin.PersonalFixes.attach(context)
+        TouchHabits.attach(context)
         val meta = meta(context)
         try {
             // Twice at most: a 409 means another device saved in between; merge again with its copy.

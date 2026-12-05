@@ -131,6 +131,10 @@ class FlorisApplication : Application() {
 
     fun init() {
         cacheDir?.deleteContentsRecursively()
+        // Learned fixes and touch habits need their folder before anything reads them, the profile sync
+        // from the settings included (it once read them empty and deleted them on the server).
+        dev.patrickgold.florisboard.ime.nlp.latin.PersonalFixes.attach(this)
+        dev.patrickgold.florisboard.ime.nlp.latin.TouchHabits.attach(this)
         scope.launch {
             // A settings file that cannot be read is kept rather than written over (#383): the migrators
             // below write at once, and a write replaces the whole file.
