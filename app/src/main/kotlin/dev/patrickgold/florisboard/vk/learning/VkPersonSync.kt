@@ -27,6 +27,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -147,8 +148,14 @@ object VkPersonSync {
     /**
      * Merges the server's copy in and uploads the result. [takeServerSettings]: use the person's settings
      * from the server (on a person switch); otherwise this device's go up.
+     * Runs on the IO dispatcher whatever the caller's: the network calls block, and on the main
+     * thread Android refuses them (the hub's "Sync my profile now" button calls this from the UI).
      */
-    suspend fun syncNow(context: Context, takeServerSettings: Boolean = false): Result = mutex.withLock {
+    suspend fun syncNow(context: Context, takeServerSettings: Boolean = false): Result = withContext(Dispatchers.IO) {
+        mutex.withLock { syncNowLocked(context, takeServerSettings) }
+    }
+
+    private suspend fun syncNowLocked(context: Context, takeServerSettings: Boolean): Result {
         val r = syncLocked(context, takeServerSettings)
         _status.value = when (r) {
             Result.OK -> "Synced " + java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date())
@@ -158,7 +165,7 @@ object VkPersonSync {
             Result.OFF -> "Profile sync is off"
             Result.FAILED -> "Could not reach the server"
         }
-        r
+        return r
     }
 
     private suspend fun syncLocked(context: Context, takeServerSettings: Boolean): Result {
