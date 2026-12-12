@@ -27,6 +27,7 @@ import dev.patrickgold.florisboard.vk.learning.VkLearningApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -160,12 +161,21 @@ object TapLog {
 
     fun enabled(): Boolean = runCatching { prefs.correction.vkTapLog.get() }.getOrDefault(false)
 
-    fun pausedUntil(): Long = runCatching { prefs.correction.vkTapLogPausedUntil.get() }.getOrDefault(0L)
+    // The pause end as last set here, so it counts at once; the preference is saved in the background.
+    @Volatile private var pausedUntilSet: Long? = null
+
+    fun pausedUntil(): Long =
+        pausedUntilSet ?: runCatching { prefs.correction.vkTapLogPausedUntil.get() }.getOrDefault(0L)
+
+    private fun setPausedUntil(ms: Long) {
+        pausedUntilSet = ms
+        io.execute { runCatching { runBlocking { prefs.correction.vkTapLogPausedUntil.set(ms) } } }
+    }
 
     fun isPaused(): Boolean = pausedUntil() > now()
 
     fun pauseForAnHour() {
-        prefs.correction.vkTapLogPausedUntil.set(now() + PAUSE_MS)
+        setPausedUntil(now() + PAUSE_MS)
         main.post { endSession("pause"); publishState() }
         // So the dot comes back by itself when the hour is up.
         main.postDelayed({ publishState() }, PAUSE_MS + 1000)
@@ -176,7 +186,7 @@ object TapLog {
      * recorded from now on instead of from the next one.
      */
     fun resume(hereToo: Boolean = false) {
-        prefs.correction.vkTapLogPausedUntil.set(0L)
+        setPausedUntil(0L)
         main.post {
             if (hereToo && session == null) {
                 FlorisImeService.currentEditorInfo()?.let { fieldStart(it, restarting = false) }
@@ -621,7 +631,8 @@ object TapLog {
                     return
                 }
                 _status.value = _status.value.copy(lastUploadMs = now(), lastError = null)
-                prefs.correction.vkTapLogLastUpload.set(now())
+                // On the background thread already, so waiting for the save here holds up nothing.
+                runCatching { runBlocking { prefs.correction.vkTapLogLastUpload.set(now()) } }
             }
             retryAfterMs = 0L
         } finally {
