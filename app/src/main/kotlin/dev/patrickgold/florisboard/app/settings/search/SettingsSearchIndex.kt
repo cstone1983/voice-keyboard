@@ -382,6 +382,7 @@ object SettingsSearchIndex {
         SettingsSearchEntry(R.string.pref__correction__vk_look_back__label, R.string.settings__typing__title, Routes.Settings.Typing, anchor = "pref__correction__vk_look_back__label"),
         SettingsSearchEntry(R.string.pref__correction__vk_recent_words_bar__label, R.string.settings__typing__title, Routes.Settings.Typing, anchor = "pref__correction__vk_recent_words_bar__label"),
         SettingsSearchEntry(R.string.pref__correction__vk_changed_word_color__label, R.string.settings__typing__title, Routes.Settings.Typing, anchor = "pref__correction__vk_changed_word_color__label"),
+        SettingsSearchEntry(R.string.pref__correction__vk_tap_log__label, R.string.settings__typing__title, Routes.Settings.Typing, anchor = "pref__correction__vk_tap_log__label"),
         SettingsSearchEntry(R.string.pref__suggestion__multilingual_typing__label, R.string.settings__typing__title, Routes.Settings.Typing, anchor = "pref__suggestion__multilingual_typing__label"),
         SettingsSearchEntry(R.string.pref__suggestion__next_word_prediction__label, R.string.settings__typing__title, Routes.Settings.Typing, anchor = "pref__suggestion__next_word_prediction__label"),
         SettingsSearchEntry(R.string.pref__suggestion__ignore_app_suggestion_block__label, R.string.settings__typing__title, Routes.Settings.Typing, anchor = "pref__suggestion__ignore_app_suggestion_block__label"),

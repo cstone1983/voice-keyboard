@@ -1108,6 +1108,8 @@ class EditorInstance(context: Context) : AbstractEditorInstance(context) {
         val ic = currentInputConnection() ?: return false
         // Voice Keyboard: Send/Go/Done ends a dictated span; take its final version before the app acts.
         dev.patrickgold.florisboard.vk.learning.VkLearning.onEditorAction(action.toInt())
+        // Voice Keyboard: the field as it is sent (tap log).
+        dev.patrickgold.florisboard.vk.taplog.TapLog.beforeEditorAction(action.toInt())
         return ic.performEditorAction(action.toInt())
     }
 

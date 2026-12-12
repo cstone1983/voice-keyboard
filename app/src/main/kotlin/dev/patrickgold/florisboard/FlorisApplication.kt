@@ -135,6 +135,7 @@ class FlorisApplication : Application() {
         // from the settings included (it once read them empty and deleted them on the server).
         dev.patrickgold.florisboard.ime.nlp.latin.PersonalFixes.attach(this)
         dev.patrickgold.florisboard.ime.nlp.latin.TouchHabits.attach(this)
+        dev.patrickgold.florisboard.vk.taplog.TapLog.attach(this)
         scope.launch {
             // A settings file that cannot be read is kept rather than written over (#383): the migrators
             // below write at once, and a write replaces the whole file.

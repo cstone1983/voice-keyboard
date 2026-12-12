@@ -136,31 +136,40 @@ fun RecentWordsBar() {
             .padding(horizontal = 8.dp),
         contentAlignment = Alignment.CenterEnd,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxHeight()
-                .horizontalScroll(rememberScrollState(), reverseScrolling = true),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            for (word in words) {
-                val tap = if (word.changed) {
-                    Modifier.clickable { keyboardManager.lookBack.putBack(word.id) }
-                } else {
-                    Modifier
-                }
-                Box(
-                    modifier = tap.fillMaxHeight().padding(horizontal = 4.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = word.text,
-                        color = if (word.changed) changedColor else plainColor,
-                        fontSize = RecentWordsFontSize,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+        Row(modifier = Modifier.fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .fillMaxHeight()
+                    .horizontalScroll(rememberScrollState(), reverseScrolling = true),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                for (word in words) {
+                    val tap = if (word.changed) {
+                        Modifier.clickable {
+                            dev.patrickgold.florisboard.vk.taplog.TapLog.withCause("pb") {
+                                keyboardManager.lookBack.putBack(word.id)
+                            }
+                        }
+                    } else {
+                        Modifier
+                    }
+                    Box(
+                        modifier = tap.fillMaxHeight().padding(horizontal = 4.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = word.text,
+                            color = if (word.changed) changedColor else plainColor,
+                            fontSize = RecentWordsFontSize,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
+            // Voice Keyboard tap log: the recording dot, after the newest word.
+            TapLogDotInBar()
         }
     }
 }

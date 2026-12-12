@@ -159,6 +159,17 @@ when you ask for a language (section 3.4).
 Scan text uses Google's ML Kit library, which on its own reports usage statistics
 about the feature to Google. The App switches that reporting off.
 
+### 2.9 The tap log (off unless you turn it on)
+**Record my taps** (Settings > Typing > Tap log) is off by default. When you turn it
+on, the App writes down where each finger lands on the keyboard, how long it is
+pressed, and every change to the text of the field you type in, so you can find out
+why words come out wrong. It is sent only to the server you set up yourself for
+dictation, never to us or anyone else, and is kept there until you delete it. Nothing
+is recorded in password, number, phone or date fields, in incognito mode, in apps you
+excluded from learning, or while it is paused. A dot above the suggestions shows while
+it records. Settings can pause it, send what is waiting, or delete what is still on
+the phone.
+
 ---
 
 ## 3. Third-party services you choose
@@ -443,6 +454,8 @@ log, store, or transmit your general typing. Only audio you deliberately record
 for dictation is processed, and only for the purpose of returning a transcript.
 Password fields and incognito mode are excluded from the dictation history
 entirely; section 2.3 names the one request whose field the App cannot see.
+The one exception is the tap log (section 2.9), which records your typing only
+after you turn it on, and sends it only to your own server.
 
 ---
 

@@ -16,6 +16,7 @@
 
 package dev.patrickgold.florisboard.ime.keyboard
 
+import dev.patrickgold.florisboard.vk.taplog.TapLog
 import android.content.Context
 import android.icu.lang.UCharacter
 import android.os.SystemClock
@@ -154,7 +155,9 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
         override fun replaceBeforeCursor(deleteCount: Int, text: String): Boolean {
             editorInstance.autoSpace.setInactive()
             editorInstance.phantomSpace.setInactive()
-            return editorInstance.replaceTextBeforeCursor(deleteCount, text)
+            // Tap log: a put-back from the bar keeps its own cause; anything else is look-back's change.
+            val kind = if (TapLog.causeIs("pb")) "pb" else "lb"
+            return TapLog.withCause(kind) { editorInstance.replaceTextBeforeCursor(deleteCount, text) }
         }
         override fun appKey(): String = editorInstance.activeInfo.packageName.orEmpty()
         override fun mayChange(): Boolean = vkLookBackAllowed()
@@ -169,11 +172,18 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
         override fun onPutBack(typed: String, wrong: String) {
             vkWindow = null
             lastTypedWord = null
-            if (activeState.isIncognitoMode) return
+            if (vkNoLearningHere()) return
             dev.patrickgold.florisboard.ime.nlp.latin.PersonalFixes.current().noteRejection(typed, wrong)
             scope.launch(Dispatchers.IO) { dev.patrickgold.florisboard.ime.nlp.latin.PersonalFixes.save() }
         }
     })
+
+    /**
+     * Voice Keyboard: true when nothing typed here may be learned: incognito, or an app the person
+     * excluded from learning (that list used to stop dictation learning only).
+     */
+    fun vkNoLearningHere(): Boolean =
+        activeState.isIncognitoMode || dev.patrickgold.florisboard.vk.learning.VkExcludedApps.currentFieldExcluded()
 
     /** True when look-back may change words in the current field. */
     private fun vkLookBackAllowed(): Boolean {
@@ -761,14 +771,15 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
         // Read before the commit — afterwards the editor holds the corrected word and the typed one is
         // gone for good.
         val replaced = editorInstance.textCompletionWouldReplace()
-        if (!activeState.isIncognitoMode) {
+        if (!vkNoLearningHere()) {
             // Voice Keyboard: the taps of the typed word were aimed at the letters of the correction.
             dev.patrickgold.florisboard.ime.nlp.latin.TouchHabits.learnWord(
                 candidate.text.toString(), editorInstance.activeContent.composingText,
             )
             dev.patrickgold.florisboard.ime.nlp.latin.TouchHabits.learnRepairs(editorInstance.activeContent.composingText)
         }
-        commitCandidate(candidate, byUser = false)
+        // Tap log: the Space autocorrect, tied to the Space tap that set it off.
+        TapLog.withCause("ac") { commitCandidate(candidate, byUser = false) }
         val inserted = candidate.text.toString()
         nlpManager.countWordUse(inserted)
         if (replaced.isNotEmpty() && replaced != inserted) {
@@ -847,7 +858,7 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
             return
         }
         val wasTyped = TouchTrace.wasFullyTyped(word)
-        if (wasTyped && !activeState.isIncognitoMode && word.length >= 3) {
+        if (wasTyped && !vkNoLearningHere() && word.length >= 3) {
             // Voice Keyboard: a word left as typed was aimed at its own letters.
             dev.patrickgold.florisboard.ime.nlp.latin.TouchHabits.learnWord(word, word)
             dev.patrickgold.florisboard.ime.nlp.latin.TouchHabits.learnRepairs(word)
@@ -898,7 +909,7 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
         if (byUser && candidate is WordSuggestionCandidate) {
             // Voice Keyboard: any word picked from the strip counts toward the person's most-used words.
             nlpManager.countWordUse(candidate.text.toString())
-            if (!activeState.isIncognitoMode) {
+            if (!vkNoLearningHere()) {
                 val typed = editorInstance.activeContent.composingText
                 dev.patrickgold.florisboard.ime.nlp.latin.TouchHabits.learnWord(candidate.text.toString(), typed)
                 dev.patrickgold.florisboard.ime.nlp.latin.TouchHabits.learnRepairs(typed)
@@ -930,6 +941,11 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
         // The composing word is being replaced wholesale, so its tap evidence no longer describes what is
         // in the editor (issue #242).
         TouchTrace.reset()
+        // Tap log: a tap on the strip is its own cause; a silent swap keeps the cause it was given.
+        if (byUser) TapLog.withCause("pick") { vkCommitCandidate(candidate, byUser) } else vkCommitCandidate(candidate, byUser)
+    }
+
+    private fun vkCommitCandidate(candidate: SuggestionCandidate, byUser: Boolean) {
         when (candidate) {
             is ClipboardSuggestionCandidate -> editorInstance.commitClipboardItem(candidate.clipboardItem)
             // Written behind the cursor verbatim, not over the current word (issue #329). What stands
@@ -957,7 +973,7 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
         // sees it — swiping a word while searching used to drop it into the app's text field instead of
         // the search box. Route it to the query the same way a typed character goes.
         if (appendToActiveSearch(text)) return
-        editorInstance.commitGesture(text)
+        TapLog.withCause("glide") { editorInstance.commitGesture(text) }
     }
 
     /**
@@ -1129,6 +1145,7 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
         val before = content.textBeforeSelection.removeSuffix(content.composingText).trimEnd()
         val last = before.takeLastWhile { !it.isWhitespace() }.trim { !it.isLetterOrDigit() }
         if (!last.equals(restored, ignoreCase = true)) return
+        if (vkNoLearningHere()) return
         nlpManager.learnFinishedWord(
             word = restored,
             origin = WordOrigin.TYPED,
@@ -1157,7 +1174,7 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
      * password fields, where the window is dropped.
      */
     private fun vkNoteEditWindow(finalWord: String?) {
-        if (activeState.isIncognitoMode || !nlpManager.wordSuggestionsWanted()) {
+        if (vkNoLearningHere() || !nlpManager.wordSuggestionsWanted()) {
             vkWindow = null
             return
         }
@@ -1325,7 +1342,7 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
         // "tbe" into the personal dictionary. It counts once the restored word is still standing at the
         // next word end ([vkConfirmPendingUndo]): then it is learned, and the correction counts as taken
         // back (never made again from the second time).
-        vkPendingUndo = if (restored.isNotEmpty() && !activeState.isIncognitoMode) correction else null
+        vkPendingUndo = if (restored.isNotEmpty() && !vkNoLearningHere()) correction else null
         lastTypedWord = null
         return true
     }
@@ -2218,6 +2235,8 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
     }
 
     override fun onInputKeyUp(data: KeyData) = activeState.batchEdit {
+        // Voice Keyboard: whatever this key changes in the text is put down to it (and its tap) in the tap log.
+        TapLog.key(data.code)
         // Voice Keyboard: any key keeps the recent-words bar's words up for another few seconds.
         lookBack.noteActivity()
         // Both undos last exactly one keystroke: anything but a plain backspace lets them go, and the
@@ -2508,6 +2527,7 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
 
     override fun onInputKeyRepeat(data: KeyData) {
         FlorisImeService.inputFeedbackController()?.keyRepeatedAction(data)
+        TapLog.key(data.code)
         when (data.code) {
             KeyCode.ARROW_DOWN,
             KeyCode.ARROW_LEFT,

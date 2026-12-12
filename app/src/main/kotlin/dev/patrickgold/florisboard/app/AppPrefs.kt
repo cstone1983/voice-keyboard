@@ -265,6 +265,22 @@ abstract class FlorisPreferenceModel : PreferenceModel() {
             key = "correction__vk_changed_word_color",
             default = 0,
         )
+        // The tap log (vk/taplog/TapLog): every touch and every text change, for finding why words come
+        // out wrong. Off until the person turns it on; never part of profile sync (not in its list).
+        val vkTapLog = boolean(
+            key = "correction__vk_tap_log",
+            default = false,
+        )
+        // "Pause for 1 hour": recording stays off until this time (Unix ms).
+        val vkTapLogPausedUntil = long(
+            key = "correction__vk_tap_log_paused_until",
+            default = 0L,
+        )
+        // When the server last confirmed a batch, for the settings page (Unix ms).
+        val vkTapLogLastUpload = long(
+            key = "correction__vk_tap_log_last_upload",
+            default = 0L,
+        )
     }
 
     val devtools = Devtools()

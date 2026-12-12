@@ -729,6 +729,26 @@
     <string name="pref__correction__vk_look_back__summary" comment="Preference summary for the look-back autocorrect switch.">Once you type a word or two more, re-check the words before them with both sides of context, and fix typos and wrong words (like \"of\" for \"if\")</string>
     <string name="pref__correction__vk_recent_words_bar__label" comment="Preference title. A thin bar above the suggestions showing the last few words.">Recent words bar</string>
     <string name="pref__correction__vk_recent_words_bar__summary" comment="Preference summary for the recent words bar.">A thin row above the suggestions shows your last few words, changed ones in color. Tap a colored word to put back what you typed</string>
+    <string name="pref__correction__vk_tap_log__title" comment="Preference group title. Records finger taps and text changes so typing mistakes can be studied.">Tap log</string>
+    <string name="pref__correction__vk_tap_log__label" comment="Preference title. Turns the tap log on.">Record my taps</string>
+    <string name="pref__correction__vk_tap_log__summary" comment="Preference summary for the tap log.">Records exactly where each finger lands and how your text changes, and sends it to your own server to find why words come out wrong. Never in passwords, number fields, incognito or excluded apps. Starts at the next text box</string>
+    <string name="pref__correction__vk_tap_log__status__label" comment="Preference title. Shows what the tap log is doing.">Tap log status</string>
+    <string name="pref__correction__vk_tap_log__status__recording" comment="Tap log status: recording now.">Recording</string>
+    <string name="pref__correction__vk_tap_log__status__off" comment="Tap log status: switched off.">Off</string>
+    <string name="pref__correction__vk_tap_log__status__paused" comment="Tap log status: paused, with the time it starts again.">Paused until {time}</string>
+    <string name="pref__correction__vk_tap_log__status__not_here" comment="Tap log status: the current text box is one it never records.">Not recording in this text box</string>
+    <string name="pref__correction__vk_tap_log__status__full" comment="Tap log status: the phone holds the most it may keep and has stopped until some is sent.">Stopped: 50 MB is waiting to be sent</string>
+    <string name="pref__correction__vk_tap_log__status__waiting" comment="Tap log status: how much is waiting on the phone.">{size} waiting on this phone</string>
+    <string name="pref__correction__vk_tap_log__status__nothing_waiting" comment="Tap log status: nothing waiting on the phone.">Nothing waiting on this phone</string>
+    <string name="pref__correction__vk_tap_log__status__last_upload" comment="Tap log status: when the last batch reached the server.">Last sent {when}</string>
+    <string name="pref__correction__vk_tap_log__status__error" comment="Tap log status: why the last send failed.">Last send failed: {why}</string>
+    <string name="pref__correction__vk_tap_log__pause__label" comment="Action: pause the tap log for one hour.">Pause for 1 hour</string>
+    <string name="pref__correction__vk_tap_log__resume__label" comment="Action: resume the tap log now.">Resume recording</string>
+    <string name="pref__correction__vk_tap_log__send__label" comment="Action: send what is waiting to the server now.">Send to my server now</string>
+    <string name="pref__correction__vk_tap_log__delete__label" comment="Action: delete the tap log batches still on the phone.">Delete what\'s on the phone</string>
+    <string name="pref__correction__vk_tap_log__delete__summary" comment="Summary of the delete action.">Only what has not reached your server yet</string>
+    <string name="pref__correction__vk_tap_log__delete__confirm" comment="Confirmation message before deleting the phone's tap log batches.">Delete the taps and text changes still on this phone? What your server already has is kept.</string>
+    <string name="pref__correction__vk_tap_log__dot__description" comment="Accessibility description of the small dot shown while the tap log records.">Tap log recording</string>
     <string name="pref__correction__vk_changed_word_color__label" comment="Preference title. The color a changed word is shown in.">Changed word color</string>
     <string name="vk__changed_word_color__amber">Amber</string>
     <string name="vk__changed_word_color__blue">Blue</string>

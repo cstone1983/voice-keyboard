@@ -585,7 +585,7 @@ class NlpManager(context: Context) {
         countWordUse(word)
         if (word.isBlank() || !prefs.wordLearningIsOn) return
         val subtype = subtypeManager.activeSubtype
-        val isPrivate = keyboardManager.activeState.isIncognitoMode || !wordSuggestionsWanted()
+        val isPrivate = keyboardManager.vkNoLearningHere() || !wordSuggestionsWanted()
         scope.launch {
             val provider = getSuggestionProvider(subtype) as? LearningProvider ?: return@launch
             val outcome = provider.learnTypedWord(
@@ -614,7 +614,7 @@ class NlpManager(context: Context) {
      */
     fun learnPickedWord(word: String) {
         if (word.isBlank() || !prefs.wordLearningIsOn) return
-        if (keyboardManager.activeState.isIncognitoMode || !wordSuggestionsWanted()) return
+        if (keyboardManager.vkNoLearningHere() || !wordSuggestionsWanted()) return
         val subtype = subtypeManager.activeSubtype
         scope.launch {
             val provider = getSuggestionProvider(subtype) as? LearningProvider ?: return@launch
@@ -694,7 +694,7 @@ class NlpManager(context: Context) {
      */
     fun countWordUse(text: String) {
         if (text.isBlank() || !prefs.dictate.vkPersonalWordRanking.get()) return
-        if (keyboardManager.activeState.isIncognitoMode || !wordSuggestionsWanted()) return
+        if (keyboardManager.vkNoLearningHere() || !wordSuggestionsWanted()) return
         scope.launch(kotlinx.coroutines.Dispatchers.IO) {
             dev.patrickgold.florisboard.ime.nlp.latin.PersonalWords.current(appContext, prefs).count(text)
         }
@@ -707,7 +707,7 @@ class NlpManager(context: Context) {
      */
     fun learnWordPairsFromText(text: String) {
         if (text.isBlank() || !prefs.wordLearningIsOn) return
-        if (keyboardManager.activeState.isIncognitoMode || !wordSuggestionsWanted()) return
+        if (keyboardManager.vkNoLearningHere() || !wordSuggestionsWanted()) return
         val subtype = subtypeManager.activeSubtype
         val pairs = dictatedWordPairs(text)
         if (pairs.isEmpty()) return
@@ -720,7 +720,7 @@ class NlpManager(context: Context) {
     /** Records that [word] followed [previousWord], for the personal half of next-word prediction. */
     fun learnWordPair(previousWord: String, word: String) {
         if (previousWord.isBlank() || word.isBlank() || !prefs.wordLearningIsOn) return
-        if (keyboardManager.activeState.isIncognitoMode) return
+        if (keyboardManager.vkNoLearningHere()) return
         val subtype = subtypeManager.activeSubtype
         scope.launch {
             (getSuggestionProvider(subtype) as? LearningProvider)?.learnWordPair(subtype, previousWord, word)

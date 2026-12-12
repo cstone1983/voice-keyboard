@@ -119,6 +119,9 @@ class TextKeyboard(
         return if (key != null && key.isVkLetterKey()) adjusted else unchanged
     }
 
+    /** Voice Keyboard: the key under the touch itself, before split or habit correction (tap log). */
+    fun vkRawKeyForPos(pointerX: Float, pointerY: Float): TextKey? = rawKeyForPos(pointerX, pointerY)
+
     private fun rawKeyForPos(pointerX: Float, pointerY: Float): TextKey? {
         for (key in keys()) {
             if (key.touchBounds.contains(pointerX, pointerY)) {

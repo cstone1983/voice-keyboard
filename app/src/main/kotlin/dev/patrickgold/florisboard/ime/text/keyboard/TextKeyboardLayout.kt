@@ -96,6 +96,7 @@ import dev.patrickgold.florisboard.lib.FlorisRect
 import dev.patrickgold.florisboard.lib.Pointer
 import dev.patrickgold.florisboard.lib.PointerMap
 import dev.patrickgold.florisboard.lib.devtools.LogTopic
+import dev.patrickgold.florisboard.vk.taplog.TapLog
 import dev.patrickgold.florisboard.lib.devtools.flogDebug
 import dev.patrickgold.florisboard.lib.toIntOffset
 import dev.patrickgold.jetpref.datastore.model.collectAsState
@@ -708,6 +709,7 @@ private class TextKeyboardLayoutController(
         val key = keyboard.getKeyForPos(event.getX(pointer.index), event.getY(pointer.index))
         if (key != null && key.isEnabled) {
             key.computedDataOnDown = key.computedData
+            vkTapDown(event, pointer, key, isFirstDown)
             // Remember where the finger actually landed, not just which key won (issue #242). The autocorrect
             // decodes from these coordinates, so a tap halfway between two keys stays distinguishable from a
             // dead-centre one. Consumed when the resulting character reaches the editor.
@@ -797,6 +799,42 @@ private class TextKeyboardLayoutController(
         }
     }
 
+    /** Voice Keyboard tap log: a finger landed on [key] (or slid onto it). Never throws. */
+    private fun vkTapDown(event: MotionEvent, pointer: TouchPointer, key: TextKey, isFirstDown: Boolean) {
+        runCatching {
+            val x = event.getX(pointer.index)
+            val y = event.getY(pointer.index)
+            val raw = keyboard.vkRawKeyForPos(x, y)
+            val center = key.visibleBounds.center
+            TapLog.tapDown(
+                pointerId = pointer.id,
+                xPx = x,
+                yPx = y,
+                code = key.computedData.code,
+                rawCode = raw?.computedData?.code ?: 0,
+                keyCenterX = center.x,
+                keyCenterY = center.y,
+                firstDown = isFirstDown,
+                fingersDown = pointerMap.size,
+                split = keyboard.isVkSplit,
+                viewWidthPx = size.width.toInt(),
+                viewHeightPx = size.height.toInt(),
+            )
+        }
+    }
+
+    // A cancel can carry pointers the event no longer has; NaN then, and the line leaves the lift point out.
+    private fun vkPointerX(event: MotionEvent, pointer: TouchPointer): Float =
+        if (pointer.index in 0 until event.pointerCount) event.getX(pointer.index) else Float.NaN
+
+    private fun vkPointerY(event: MotionEvent, pointer: TouchPointer): Float =
+        if (pointer.index in 0 until event.pointerCount) event.getY(pointer.index) else Float.NaN
+
+    /** 0 lower case, 1 shift on by hand, 2 shift on by itself, 3 caps lock. */
+    private fun vkShiftState(): Int = runCatching {
+        keyboardManager.activeState.inputShiftState.value
+    }.getOrDefault(0)
+
     private fun onTouchMoveInternal(event: MotionEvent, pointer: TouchPointer) {
         flogDebug(LogTopic.TEXT_KEYBOARD_VIEW) { "pointer=$pointer" }
 
@@ -834,6 +872,12 @@ private class TextKeyboardLayoutController(
         // Read before the key is released below, which clears `activeKey` (issue #366).
         val landedCode = pointer.activeKey?.computedData?.code
         val layerData = pointer.initialKey?.computedData
+        // Voice Keyboard tap log: read before the flags below are cleared.
+        TapLog.tapUpBegin(pointer.id)
+        val vkSlid = pointer.hasTriggeredGestureMove
+        val vkLongPress = pointer.hasTriggeredLongPress
+        var vkOut = 0
+        var vkPicked = false
         LegacyLayoutState.keyOwnsSwipe.value = false // clear the legacy-swipe guard (#188 / #221)
         pointer.pressedKeyInfo?.cancelJobs()
         pointer.pressedKeyInfo = null
@@ -850,6 +894,7 @@ private class TextKeyboardLayoutController(
             if (popupUiController.isSuitableForPopups(activeKey)) {
                 val retData = popupUiController.getActiveKeyData(activeKey)
                 if (retData != null && !pointer.hasTriggeredGestureMove) {
+                    vkOut = retData.code
                     if (retData == activeKey.computedData) {
                         if (activeKey.computedData != activeKey.computedDataOnDown) {
                             inputEventDispatcher.sendCancel(activeKey.computedDataOnDown)
@@ -858,6 +903,7 @@ private class TextKeyboardLayoutController(
                             inputEventDispatcher.sendUp(activeKey.computedDataOnDown)
                         }
                     } else {
+                        vkPicked = true
                         inputEventDispatcher.sendCancel(activeKey.computedDataOnDown)
                         // Picked from the long-press popup (an accent, a variant): a deliberate choice, not a
                         // tap that might have missed. Recorded as certain so autocorrect never second-guesses
@@ -873,6 +919,7 @@ private class TextKeyboardLayoutController(
                 if (pointer.hasTriggeredGestureMove) {
                     inputEventDispatcher.sendCancel(activeKey.computedDataOnDown)
                 } else {
+                    vkOut = activeKey.computedData.code
                     if (activeKey.computedData != activeKey.computedDataOnDown) {
                         inputEventDispatcher.sendCancel(activeKey.computedDataOnDown)
                         inputEventDispatcher.sendDownUp(activeKey.computedData)
@@ -884,6 +931,17 @@ private class TextKeyboardLayoutController(
             pointer.activeKey = null
         }
         pointer.hasTriggeredGestureMove = false
+        TapLog.tapEnd(
+            pointerId = pointer.id,
+            xPx = vkPointerX(event, pointer),
+            yPx = vkPointerY(event, pointer),
+            outCode = vkOut,
+            cancelled = false,
+            slid = vkSlid,
+            longPress = vkLongPress,
+            picked = vkPicked,
+            shift = vkShiftState(),
+        )
 
         // After the key has been sent, never before: a layer key's own up event puts the keyboard where a
         // tap would leave it, and only then is there something to undo (issue #366).
@@ -918,6 +976,19 @@ private class TextKeyboardLayoutController(
         LegacyLayoutState.keyOwnsSwipe.value = false // clear the legacy-swipe guard (#188 / #221)
         pointer.pressedKeyInfo?.cancelJobs()
         pointer.pressedKeyInfo = null
+        if (!isRebind) {
+            TapLog.tapEnd(
+                pointerId = pointer.id,
+                xPx = vkPointerX(event, pointer),
+                yPx = vkPointerY(event, pointer),
+                outCode = 0,
+                cancelled = true,
+                slid = pointer.hasTriggeredGestureMove || glideAxis != null,
+                longPress = pointer.hasTriggeredLongPress,
+                picked = false,
+                shift = vkShiftState(),
+            )
+        }
 
         if (pointer.hasTriggeredMassSelection) {
             pointer.hasTriggeredMassSelection = false

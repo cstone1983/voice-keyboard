@@ -417,6 +417,8 @@ class FlorisImeService : LifecycleInputMethodService() {
             activeState.isSelectionMode = editorInfo.initialSelection.isSelectionMode
             editorInstance.handleStartInputView(editorInfo, isRestart = restarting)
         }
+        // Voice Keyboard: the tap log starts on this field, if it is on and the field is not private.
+        dev.patrickgold.florisboard.vk.taplog.TapLog.fieldStart(info, restarting)
 
         // Typed snippet triggers (issue #283) are plain local text and must work without rewording ever
         // being switched on — so they get their own refresh here rather than riding on the prompt strip's.
@@ -532,12 +534,15 @@ class FlorisImeService : LifecycleInputMethodService() {
     override fun onFinishInputView(finishingInput: Boolean) {
         flogInfo { "finishing=$finishingInput" }
         super.onFinishInputView(finishingInput)
+        // Voice Keyboard: the keyboard closing is one of the moments the text counts as sent (tap log).
+        dev.patrickgold.florisboard.vk.taplog.TapLog.fieldEnd("hide")
         editorInstance.handleFinishInputView()
     }
 
     override fun onFinishInput() {
         flogInfo { "(no args)" }
         dev.patrickgold.florisboard.vk.learning.VkLearning.onFieldFinished()
+        dev.patrickgold.florisboard.vk.taplog.TapLog.fieldEnd("leave")
         super.onFinishInput()
         editorInstance.handleFinishInput()
         NlpInlineAutofill.clearInlineSuggestions()

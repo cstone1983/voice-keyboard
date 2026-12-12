@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -133,49 +134,60 @@ fun Smartbar(showPromptRow: Boolean = true) {
         enter = VerticalEnterTransition,
         exit = VerticalExitTransition,
     ) {
-        Column {
-            if (showDictatePromptRow) {
-                DictatePromptRow(dictatePrompts)
-            }
-            // Look-back autocorrect's recent-words bar, right above the strip. Not while one of the
-            // keyboard's own fields is open: its words are about the app's text, not the field's.
-            if (showPromptRow && recentWordsBarVisible()) {
-                RecentWordsBar()
-            }
-            when (extendedActionsPlacement) {
-                ExtendedActionsPlacement.ABOVE_CANDIDATES -> {
-                    SnyggColumn(FlorisImeUi.Smartbar.elementName) {
-                        SmartbarSecondaryRow()
-                        SmartbarMainRow()
-                    }
+        val showRecentWordsBar = showPromptRow && recentWordsBarVisible()
+        Box {
+            Column {
+                if (showDictatePromptRow) {
+                    DictatePromptRow(dictatePrompts)
                 }
-
-                ExtendedActionsPlacement.BELOW_CANDIDATES -> {
-                    SnyggColumn(FlorisImeUi.Smartbar.elementName) {
-                        SmartbarMainRow()
-                        SmartbarSecondaryRow()
-                    }
+                // Look-back autocorrect's recent-words bar, right above the strip. Not while one of the
+                // keyboard's own fields is open: its words are about the app's text, not the field's.
+                if (showRecentWordsBar) {
+                    RecentWordsBar()
                 }
+                when (extendedActionsPlacement) {
+                    ExtendedActionsPlacement.ABOVE_CANDIDATES -> {
+                        SnyggColumn(FlorisImeUi.Smartbar.elementName) {
+                            SmartbarSecondaryRow()
+                            SmartbarMainRow()
+                        }
+                    }
 
-                ExtendedActionsPlacement.OVERLAY_APP_UI -> {
-                    SnyggBox(FlorisImeUi.Smartbar.elementName,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(FlorisImeSizing.smartbarHeight),
-                        allowClip = false,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(FlorisImeSizing.smartbarHeight * 2)
-                                .absoluteOffset(y = -FlorisImeSizing.smartbarHeight),
-                            contentAlignment = Alignment.BottomStart,
-                        ) {
+                    ExtendedActionsPlacement.BELOW_CANDIDATES -> {
+                        SnyggColumn(FlorisImeUi.Smartbar.elementName) {
+                            SmartbarMainRow()
                             SmartbarSecondaryRow()
                         }
-                        SmartbarMainRow()
+                    }
+
+                    ExtendedActionsPlacement.OVERLAY_APP_UI -> {
+                        SnyggBox(FlorisImeUi.Smartbar.elementName,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(FlorisImeSizing.smartbarHeight),
+                            allowClip = false,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(FlorisImeSizing.smartbarHeight * 2)
+                                    .absoluteOffset(y = -FlorisImeSizing.smartbarHeight),
+                                contentAlignment = Alignment.BottomStart,
+                            ) {
+                                SmartbarSecondaryRow()
+                            }
+                            SmartbarMainRow()
+                        }
                     }
                 }
+            }
+            // Voice Keyboard tap log: with no recent-words bar to sit in, the dot rides on the strip's
+            // top corner, where it takes no taps, so it never swallows one meant for a suggestion.
+            if (!showRecentWordsBar) {
+                TapLogDot(
+                    tappable = false,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(2.dp).size(9.dp),
+                )
             }
         }
     }

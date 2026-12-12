@@ -148,6 +148,7 @@ abstract class AbstractEditorInstance(context: Context) {
             )
             activeCursorCapsMode = content.cursorCapsMode()
             activeContent = content
+            dev.patrickgold.florisboard.vk.taplog.TapLog.onContent(content, own = false)
             keyboardManager.reevaluateInputShiftState()
             ic.setComposingRegion(content.composing)
         }
@@ -156,6 +157,8 @@ abstract class AbstractEditorInstance(context: Context) {
     protected fun handleMassSelectionUpdate(newSelection: EditorRange, composing: EditorRange) {
         activeCursorCapsMode = InputAttributes.CapsMode.NONE
         activeContent = EditorContent.selectionOnly(newSelection)
+        // Voice Keyboard: the text is not read during a mass selection; the tap log marks a gap.
+        dev.patrickgold.florisboard.vk.taplog.TapLog.onContent(EditorContent.Unspecified, own = false)
         if (composing.isValid) {
             currentInputConnection()?.setComposingRegion(EditorRange.Unspecified)
         }
@@ -202,6 +205,8 @@ abstract class AbstractEditorInstance(context: Context) {
             )
             activeCursorCapsMode = content.cursorCapsMode()
             activeContent = content
+            // Voice Keyboard: what the editor reports that the keyboard did not predict (tap log).
+            dev.patrickgold.florisboard.vk.taplog.TapLog.onContent(content, own = false)
             keyboardManager.reevaluateInputShiftState()
             if (content.composing != composing) {
                 ic.setComposingRegion(content.composing)
@@ -720,6 +725,8 @@ abstract class AbstractEditorInstance(context: Context) {
             list.withLock { list ->
                 list.add(item)
             }
+            // Voice Keyboard: the keyboard's own edits, reported the moment they are made (tap log).
+            dev.patrickgold.florisboard.vk.taplog.TapLog.onContent(item, own = true)
         }
 
         suspend fun peekNewestOrNull(): EditorContent? {

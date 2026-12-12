@@ -161,8 +161,7 @@ object VkLearning {
 
     private fun enabled(): Boolean = prefs.dictate.vkLearnCorrections.get() || prefs.dictate.vkLearnStyle.get()
 
-    private fun excludedApps(): Set<String> =
-        prefs.dictate.vkLearningExcludedApps.get().lines().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    private fun excludedApps(): Set<String> = VkExcludedApps.current()
 
     /** True when this field must never be read for learning. */
     /**
@@ -198,6 +197,7 @@ object VkLearning {
 
     /** A dictation was just inserted into the keyboard's field; the cursor sits right after it. */
     fun onDictationInserted(inserted: String, sttModel: String, cleanupRejected: Boolean = false) {
+        dev.patrickgold.florisboard.vk.taplog.TapLog.dictationInserted(inserted.length)
         val text = inserted.trim()
         val record = takeRecord(text, cleanupRejected)
         countWordsForSuggestions(text)

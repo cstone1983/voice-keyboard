@@ -16,6 +16,9 @@
 
 package dev.patrickgold.florisboard.app.settings.typing
 
+import android.text.format.DateFormat
+import android.text.format.DateUtils
+import android.text.format.Formatter
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -28,10 +31,13 @@ import androidx.compose.material.icons.filled.SpaceBar
 import androidx.compose.material3.Card
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
@@ -47,6 +53,9 @@ import dev.patrickgold.florisboard.ime.nlp.latin.AutoCorrectStrength
 import dev.patrickgold.florisboard.ime.smartbar.RecentWordsColors
 import dev.patrickgold.florisboard.lib.compose.FlorisHyperlinkText
 import dev.patrickgold.florisboard.lib.compose.FlorisScreen
+import dev.patrickgold.florisboard.vk.taplog.TapLog
+import dev.patrickgold.jetpref.material.ui.JetPrefAlertDialog
+import java.util.Date
 import dev.patrickgold.jetpref.datastore.model.collectAsState
 import dev.patrickgold.jetpref.datastore.ui.ExperimentalJetPrefDatastoreUi
 import dev.patrickgold.jetpref.datastore.ui.ListPreference
@@ -238,6 +247,94 @@ fun TypingScreen() = FlorisScreen {
                 summarySwitchDisabled = stringRes(R.string.state__disabled),
                 entries = enumDisplayEntriesOf(DoubleSpaceAction::class),
             )
+        }
+
+        // Voice Keyboard tap log: exact taps and text changes, sent to the user's own server to study
+        // why words come out wrong. Off by default; see vk/taplog/TapLog.kt and docs/tap-log.md.
+        PreferenceGroup(title = stringRes(R.string.pref__correction__vk_tap_log__title)) {
+            val tapLogOn by prefs.correction.vkTapLog.collectAsState()
+            val pausedUntil by prefs.correction.vkTapLogPausedUntil.collectAsState()
+            val tapLogStatus by TapLog.status.collectAsState()
+            var showDeleteDialog by remember { mutableStateOf(false) }
+            LaunchedEffect(tapLogOn, pausedUntil) { TapLog.publishState() }
+            val context = LocalContext.current
+            SwitchPreference(
+                prefs.correction.vkTapLog,
+                modifier = Modifier.settingsSearchAnchor("pref__correction__vk_tap_log__label"),
+                title = stringRes(R.string.pref__correction__vk_tap_log__label),
+                summary = stringRes(R.string.pref__correction__vk_tap_log__summary),
+            )
+            val paused = pausedUntil > System.currentTimeMillis()
+            val stateLine = when {
+                !tapLogOn -> stringRes(R.string.pref__correction__vk_tap_log__status__off)
+                paused -> stringRes(
+                    R.string.pref__correction__vk_tap_log__status__paused,
+                    "time" to DateFormat.getTimeFormat(context).format(Date(pausedUntil)),
+                )
+                tapLogStatus.state == TapLog.State.FULL ->
+                    stringRes(R.string.pref__correction__vk_tap_log__status__full)
+                tapLogStatus.state == TapLog.State.NOT_HERE ->
+                    stringRes(R.string.pref__correction__vk_tap_log__status__not_here)
+                else -> stringRes(R.string.pref__correction__vk_tap_log__status__recording)
+            }
+            val waitingLine = if (tapLogStatus.pendingBytes > 0) {
+                stringRes(
+                    R.string.pref__correction__vk_tap_log__status__waiting,
+                    "size" to Formatter.formatShortFileSize(context, tapLogStatus.pendingBytes),
+                )
+            } else {
+                stringRes(R.string.pref__correction__vk_tap_log__status__nothing_waiting)
+            }
+            val lastLine = tapLogStatus.lastUploadMs.takeIf { it > 0 }?.let { ms ->
+                stringRes(
+                    R.string.pref__correction__vk_tap_log__status__last_upload,
+                    "when" to DateUtils.getRelativeTimeSpanString(ms).toString(),
+                )
+            }
+            val errorLine = tapLogStatus.lastError?.let { err ->
+                stringRes(R.string.pref__correction__vk_tap_log__status__error, "why" to err)
+            }
+            Preference(
+                modifier = Modifier.settingsSearchAnchor("pref__correction__vk_tap_log__status__label"),
+                title = stringRes(R.string.pref__correction__vk_tap_log__status__label),
+                summary = listOfNotNull(stateLine, waitingLine, lastLine, errorLine).joinToString("\n"),
+                visibleIf = { prefs.correction.vkTapLog isEqualTo true },
+            )
+            Preference(
+                title = stringRes(
+                    if (paused) R.string.pref__correction__vk_tap_log__resume__label
+                    else R.string.pref__correction__vk_tap_log__pause__label
+                ),
+                visibleIf = { prefs.correction.vkTapLog isEqualTo true },
+                onClick = { if (paused) TapLog.resume() else TapLog.pauseForAnHour() },
+            )
+            Preference(
+                modifier = Modifier.settingsSearchAnchor("pref__correction__vk_tap_log__send__label"),
+                title = stringRes(R.string.pref__correction__vk_tap_log__send__label),
+                visibleIf = { prefs.correction.vkTapLog isEqualTo true },
+                onClick = { TapLog.sendNow() },
+            )
+            Preference(
+                modifier = Modifier.settingsSearchAnchor("pref__correction__vk_tap_log__delete__label"),
+                title = stringRes(R.string.pref__correction__vk_tap_log__delete__label),
+                summary = stringRes(R.string.pref__correction__vk_tap_log__delete__summary),
+                enabledIf = { tapLogStatus.pendingFiles > 0 },
+                onClick = { showDeleteDialog = true },
+            )
+            if (showDeleteDialog) {
+                JetPrefAlertDialog(
+                    title = stringRes(R.string.pref__correction__vk_tap_log__delete__label),
+                    confirmLabel = stringRes(R.string.action__delete),
+                    onConfirm = {
+                        showDeleteDialog = false
+                        TapLog.deleteLocal()
+                    },
+                    dismissLabel = stringRes(R.string.action__cancel),
+                    onDismiss = { showDeleteDialog = false },
+                ) {
+                    Text(stringRes(R.string.pref__correction__vk_tap_log__delete__confirm))
+                }
+            }
         }
 
         PreferenceGroup(title = stringRes(R.string.pref__spelling__title)) {
