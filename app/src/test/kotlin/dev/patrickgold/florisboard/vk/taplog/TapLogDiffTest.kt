@@ -20,7 +20,8 @@ class TapLogDiffTest {
     fun `a word fixed far back is found where it is`() {
         val old = "I went to teh store and bought milk"
         val new = "I went to the store and bought milk"
-        assertEquals(Change.Edit(10, "eh", "he"), TapLogDiff.diff(0, old, 0, new))
+        // "t" is common to both, so the edit starts one after the word.
+        assertEquals(Change.Edit(11, "eh", "he"), TapLogDiff.diff(0, old, 0, new))
     }
 
     @Test
