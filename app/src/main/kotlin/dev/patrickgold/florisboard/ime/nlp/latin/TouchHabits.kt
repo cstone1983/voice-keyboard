@@ -101,28 +101,79 @@ class TouchHabitModel {
     }
 
     /**
-     * Which of the candidate keys a touch at ([x], [y]) was aimed at: the one whose *learned* aim point
-     * is nearest. [centers] is `cx0, cy0, …` for [chars], all in key widths. Returns the index into
-     * [chars], or -1 to keep the key that was hit ([hit]) — also when the gain is too small to matter.
+     * What the habit step made of one touch: [index] the key it moves the touch to (-1: keep the key
+     * hit), [alt] the most likely other key (-1: none weighed), [margin] how much more likely [alt] is
+     * than the key hit, as a natural log (NaN: none weighed). [alt] and [margin] go to the tap log.
+     */
+    data class Decision(val index: Int, val alt: Int, val margin: Float) {
+        companion object {
+            val KEEP = Decision(-1, -1, Float.NaN)
+        }
+    }
+
+    /**
+     * Which of the candidate keys a touch at ([x], [y]) was aimed at. [centers] is `cx0, cy0, …` for
+     * [chars], all in key widths; [prev] is the letter typed just before in the same word (null at the
+     * start of a word). Returns the index into [chars], or -1 to keep the key that was hit ([hit]).
+     */
+    fun pick(
+        x: Float,
+        y: Float,
+        chars: CharArray,
+        centers: FloatArray,
+        hit: Int,
+        split: Boolean,
+        prev: Char? = null,
+    ): Int = decide(x, y, chars, centers, hit, split, prev).index
+
+    /**
+     * Each nearby letter gets a score: how near the touch is to where this person's taps for that letter
+     * land (a spread of [SPREAD] key widths), plus how often that letter follows [prev] ([LetterOdds]).
+     * The touch moves only when another letter scores [MIN_ODDS] times as likely as the key hit.
+     *
+     * Before v2 the touch simply went to the nearest learned aim point. That ignored how often each
+     * letter is typed, so a tap on the edge of "o" went to "p" whenever this person's "p" landed toward
+     * "o" — on the tap log it moved the right key away almost as often as it rescued a wrong one.
      */
     @Synchronized
-    fun pick(x: Float, y: Float, chars: CharArray, centers: FloatArray, hit: Int, split: Boolean): Int {
-        if (hit < 0) return -1
-        var best = -1
-        var bestD = Float.MAX_VALUE
-        var hitD = Float.MAX_VALUE
+    fun decide(
+        x: Float,
+        y: Float,
+        chars: CharArray,
+        centers: FloatArray,
+        hit: Int,
+        split: Boolean,
+        prev: Char? = null,
+    ): Decision {
+        if (hit !in chars.indices || !chars[hit].isLetter()) return Decision.KEEP
         var anyLearned = false
+        var priorsKnown = true
+        for (c in chars) {
+            if (!c.isLetter()) continue
+            if (LetterOdds.ln(prev, c) == null) priorsKnown = false
+        }
+        val scores = FloatArray(chars.size) { Float.NaN }
         for (i in chars.indices) {
+            if (!chars[i].isLetter()) continue
             val off = offsetOf(chars[i], split)
             if (off != null) anyLearned = true
             val ex = centers[i * 2] + (off?.get(0) ?: 0f)
             val ey = centers[i * 2 + 1] + (off?.get(1) ?: 0f)
             val d = (x - ex) * (x - ex) + (y - ey) * (y - ey)
-            if (i == hit) hitD = d
-            if (d < bestD) { bestD = d; best = i }
+            // With a letter outside a–z among them, letter odds would favour the a–z ones: distance only.
+            val prior = if (priorsKnown) LetterOdds.ln(prev, chars[i]) ?: 0f else 0f
+            scores[i] = prior - d / (2f * SPREAD * SPREAD)
         }
-        if (!anyLearned || best == hit || best < 0) return -1
-        return if (hitD - bestD > MIN_GAIN) best else -1
+        // Nothing learned yet: the habit step has no opinion of its own and leaves the touch alone.
+        if (!anyLearned) return Decision.KEEP
+        var alt = -1
+        for (i in chars.indices) {
+            if (i == hit || scores[i].isNaN()) continue
+            if (alt < 0 || scores[i] > scores[alt]) alt = i
+        }
+        if (alt < 0) return Decision.KEEP
+        val margin = scores[alt] - scores[hit]
+        return Decision(if (margin > LN_MIN_ODDS) alt else -1, alt, margin)
     }
 
     @Synchronized
@@ -162,8 +213,13 @@ class TouchHabitModel {
         const val MAX_SHIFT_X = 0.30f
         const val MAX_SHIFT_Y = 0.22f
         private const val MAX_SAMPLE_DIST = 1.2f
-        /** Squared key widths the learned key must be nearer by before it overrides the key hit. */
-        private const val MIN_GAIN = 0.06f
+        /** How far this person's taps for one key spread around its aim point, in key widths. */
+        const val SPREAD = 0.30f
+        /** How many times as likely another key must be before the touch is moved to it. */
+        const val MIN_ODDS = 4f
+        private val LN_MIN_ODDS = kotlin.math.ln(MIN_ODDS)
+        /** The version of the habit rule, for the tap log (2: letter odds, see [decide]). */
+        const val RULE_VERSION = 2
         private val ENTRY = Regex("\"([sn]:.)\":\\[(-?[0-9.]+),(-?[0-9.]+),([0-9.]+)]")
 
         fun keyOf(split: Boolean, c: Char) = (if (split) "s:" else "n:") + c
@@ -269,11 +325,56 @@ object TouchHabits {
      * intended[i].
      */
     fun learnWord(intended: String, typed: String) {
-        if (!enabled() || intended.length != typed.length) return
-        val pts = TouchTrace.pointsFor(typed) ?: return
-        val layout = KeyProximityInfo.snapshot() ?: return
-        val split = lastSplit
-        current().learn(intended, pts, layout, split) { c -> drawnShiftOf(c, split) }
+        prepareWord(intended, typed)?.let { learnPrepared(it) }
+    }
+
+    /** One finished word with everything needed to learn from it later (the trace is gone by then). */
+    private class PreparedWord(
+        val intended: String,
+        val points: FloatArray,
+        val layout: KeyProximityInfo.Layout,
+        val split: Boolean,
+    )
+
+    private fun prepareWord(intended: String, typed: String): PreparedWord? {
+        if (!enabled() || intended.length != typed.length) return null
+        // Taps the habit step moved onto another key are left out (NaN): it must not teach itself.
+        val pts = TouchTrace.learnablePointsFor(typed) ?: return null
+        val layout = KeyProximityInfo.snapshot() ?: return null
+        return PreparedWord(intended, pts, layout, lastSplit)
+    }
+
+    private fun learnPrepared(w: PreparedWord) {
+        current().learn(w.intended, w.points, w.layout, w.split) { c -> drawnShiftOf(c, w.split) }
+    }
+
+    /** An autocorrected word waiting to be learned until the correction is known to stand. */
+    @Volatile private var deferred: PreparedWord? = null
+
+    /**
+     * Like [learnWord], for a word autocorrect just changed: learned only once the correction stands
+     * ([keepDeferred], at the next key that is not a backspace), and dropped when it is taken back
+     * ([dropDeferred]). A correction taken back says the taps were aimed at what was typed, not at the
+     * correction, so learning them as the correction taught wrong aim points.
+     */
+    @Synchronized
+    fun deferWord(intended: String, typed: String) {
+        keepDeferred()
+        deferred = prepareWord(intended, typed)
+    }
+
+    /** The deferred autocorrected word stood: learn it now. */
+    @Synchronized
+    fun keepDeferred() {
+        val w = deferred ?: return
+        deferred = null
+        learnPrepared(w)
+    }
+
+    /** The deferred autocorrected word was taken back: forget it. */
+    @Synchronized
+    fun dropDeferred() {
+        deferred = null
     }
 
     /** The selected person's model (loads it when the person changed). */

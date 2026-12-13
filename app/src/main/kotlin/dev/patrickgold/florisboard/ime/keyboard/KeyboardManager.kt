@@ -772,8 +772,9 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
         // gone for good.
         val replaced = editorInstance.textCompletionWouldReplace()
         if (!vkNoLearningHere()) {
-            // Voice Keyboard: the taps of the typed word were aimed at the letters of the correction.
-            dev.patrickgold.florisboard.ime.nlp.latin.TouchHabits.learnWord(
+            // Voice Keyboard: the taps of the typed word were aimed at the letters of the correction —
+            // learned once the correction stands, not if it is taken back with a backspace.
+            dev.patrickgold.florisboard.ime.nlp.latin.TouchHabits.deferWord(
                 candidate.text.toString(), editorInstance.activeContent.composingText,
             )
             dev.patrickgold.florisboard.ime.nlp.latin.TouchHabits.learnRepairs(editorInstance.activeContent.composingText)
@@ -1323,6 +1324,8 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
     private fun undoAutoCorrection(): Boolean {
         val correction = pendingAutoCorrection ?: return false
         pendingAutoCorrection = null
+        // Voice Keyboard: the taps were aimed at what was typed, not at the correction: do not learn them.
+        dev.patrickgold.florisboard.ime.nlp.latin.TouchHabits.dropDeferred()
         lastWordCorrection = null
         val boundary = boundaryAfter(correction) ?: return false
         editorInstance.replaceTextBeforeCursor(
@@ -2245,6 +2248,8 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
             pendingExpansion = null
             pendingAutoCorrection = null
             lookBack.letUndoGo()
+            // Voice Keyboard: the correction can no longer be taken back, so its taps are learned now.
+            dev.patrickgold.florisboard.ime.nlp.latin.TouchHabits.keepDeferred()
         }
         val windowController = FlorisImeService.windowControllerOrNull() ?: return@batchEdit
         // The keyboard's own fields (issue #424) — only one is ever open, and it takes the key first.

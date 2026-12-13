@@ -38,6 +38,11 @@ object TouchTrace {
     private val xs = FloatArray(MAX_LENGTH)
     private val ys = FloatArray(MAX_LENGTH)
 
+    // Voice Keyboard: whether the touch-habit step moved each character's tap onto another key. Such a tap
+    // is not learned from: the habit step would otherwise teach itself its own moves.
+    private val habitMoved = BooleanArray(MAX_LENGTH)
+    private var pendingHabitMoved = false
+
     // Position of the touch-down that is about to produce a character, in key-width units. Set when a key
     // is pressed and consumed when the resulting character is committed, so the coordinate travels with the
     // keystroke without threading it through the whole input-event plumbing.
@@ -58,7 +63,7 @@ object TouchTrace {
 
     /** A character key was pressed at the given raw touch position (pixels). */
     @Synchronized
-    fun pendingTap(xPx: Float, yPx: Float) {
+    fun pendingTap(xPx: Float, yPx: Float, movedByHabit: Boolean = false) {
         val p = KeyProximityInfo.normalize(xPx, yPx)
         if (p == null) {
             markPendingExact()
@@ -66,14 +71,16 @@ object TouchTrace {
         }
         pendingX = p[0]
         pendingY = p[1]
+        pendingHabitMoved = movedByHabit
         hasPending = true
     }
 
     /** Tests: a pending tap already in key widths. */
     @Synchronized
-    internal fun pendingTapNormalizedForTest(x: Float, y: Float) {
+    internal fun pendingTapNormalizedForTest(x: Float, y: Float, movedByHabit: Boolean = false) {
         pendingX = x
         pendingY = y
+        pendingHabitMoved = movedByHabit
         hasPending = true
     }
 
@@ -85,6 +92,7 @@ object TouchTrace {
     fun markPendingExact() {
         pendingX = EXACT
         pendingY = EXACT
+        pendingHabitMoved = false
         hasPending = true
     }
 
@@ -109,12 +117,14 @@ object TouchTrace {
         if (hasPending) {
             xs[i] = pendingX
             ys[i] = pendingY
+            habitMoved[i] = pendingHabitMoved
         } else {
             // A keystroke with no touch behind it — a hardware keyboard. The character is still recorded,
             // because it is what proves the word was typed; only the coordinates are gone from here on.
             coordsValid = false
         }
         hasPending = false
+        pendingHabitMoved = false
     }
 
     /** A backspace removed the last character; drop its evidence so the trace stays aligned. */
@@ -147,6 +157,13 @@ object TouchTrace {
         for (i in word.indices) if (!word[i].equals(chars[i], ignoreCase = true)) return emptyList()
         return repairs.filter { it.index < word.length && word[it.index].equals(it.meant, ignoreCase = true) }
     }
+
+    /**
+     * Voice Keyboard: the last character of the word being typed, or null at the start of a word (or when
+     * the trace was reset). The touch-habit step weighs the next tap's keys by it.
+     */
+    @Synchronized
+    fun lastChar(): Char? = if (chars.isEmpty()) null else chars[chars.length - 1]
 
     /** Forget everything — the composing word ended or the editor state changed underneath us. */
     @Synchronized
@@ -193,6 +210,22 @@ object TouchTrace {
         for (i in word.indices) {
             out[i * 2] = xs[i]
             out[i * 2 + 1] = ys[i]
+        }
+        return out
+    }
+
+    /**
+     * Voice Keyboard: [pointsFor] for touch-habit learning — the same, but NaN (not learned) for a tap the
+     * habit step moved onto another key.
+     */
+    @Synchronized
+    fun learnablePointsFor(word: String): FloatArray? {
+        val out = pointsFor(word) ?: return null
+        for (i in word.indices) {
+            if (habitMoved[i]) {
+                out[i * 2] = Float.NaN
+                out[i * 2 + 1] = Float.NaN
+            }
         }
         return out
     }

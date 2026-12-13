@@ -716,7 +716,7 @@ private class TextKeyboardLayoutController(
             if (key.computedData.type == KeyType.CHARACTER) {
                 // Voice Keyboard: where the touch landed (split-corrected, not habit-corrected; see vkTracePoint).
                 val (tapX, tapY) = keyboard.vkTracePoint(event.getX(pointer.index), event.getY(pointer.index))
-                TouchTrace.pendingTap(tapX, tapY)
+                TouchTrace.pendingTap(tapX, tapY, movedByHabit = keyboard.vkLastSteps.habitMoved)
             }
             pointer.pressedKeyInfo = inputEventDispatcher.sendDown(
                 data = key.computedData,
@@ -806,6 +806,8 @@ private class TextKeyboardLayoutController(
             val y = event.getY(pointer.index)
             val raw = keyboard.vkRawKeyForPos(x, y)
             val center = key.visibleBounds.center
+            // What getKeyForPos just worked out for this touch (split fix, habit step).
+            val steps = keyboard.vkLastSteps
             TapLog.tapDown(
                 pointerId = pointer.id,
                 xPx = x,
@@ -819,6 +821,9 @@ private class TextKeyboardLayoutController(
                 split = keyboard.isVkSplit,
                 viewWidthPx = size.width.toInt(),
                 viewHeightPx = size.height.toInt(),
+                splitCode = steps.splitCode,
+                habitAlt = steps.habitAlt,
+                habitMargin = steps.habitMargin,
             )
         }
     }

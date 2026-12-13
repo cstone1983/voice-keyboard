@@ -51,9 +51,34 @@ class TextKeyboard(
      * evidence, so it reasons from the same point that chose the key.
      */
     fun vkCorrectedPoint(pointerX: Float, pointerY: Float): Pair<Float, Float> {
+        vkLastSteps.clear()
         val (x, y) = vkSplitCorrectedPoint(pointerX, pointerY)
+        vkLastSteps.splitCode = rawKeyForPos(x, y)?.computedData?.code ?: 0
         return vkHabitPoint(x, y)
     }
+
+    /**
+     * Voice Keyboard: what the split and habit steps made of the last touch looked up, for the tap log and
+     * for touch-habit learning. Read straight after [getKeyForPos], on the same thread.
+     */
+    class VkTouchSteps {
+        /** The key under the split-corrected point (the touch itself on a normal keyboard); 0: none. */
+        var splitCode = 0
+        /** The most likely other key the habit step weighed (0: none), and how much more likely (ln). */
+        var habitAlt = 0
+        var habitMargin = Float.NaN
+        /** Whether the habit step moved the touch onto another key. */
+        var habitMoved = false
+
+        fun clear() {
+            splitCode = 0
+            habitAlt = 0
+            habitMargin = Float.NaN
+            habitMoved = false
+        }
+    }
+
+    val vkLastSteps = VkTouchSteps()
 
     /**
      * Voice Keyboard: the key this person's touch was aimed at, from where their touches usually land on
@@ -70,8 +95,8 @@ class TextKeyboard(
         if (w <= 0f) return unchanged
         val near = ArrayList<TextKey>(8)
         for (key in keys()) {
-            // Letters and the space bar: a space bar this person tends to hit high is one of them.
-            if (!key.isVkLetterKey() && key.computedData.code != ' '.code) continue
+            // Letters only: the habit step moves a touch from one letter to another, never onto the space bar.
+            if (!key.isVkLetterKey()) continue
             val c = key.visibleBounds.center
             if (abs(c.x - x) <= 1.6f * w && abs(c.y - y) <= 1.6f * w) near.add(key)
         }
@@ -88,9 +113,17 @@ class TextKeyboard(
             centers[i * 2] = c.x / w + (shift?.get(0) ?: 0f)
             centers[i * 2 + 1] = c.y / w + (shift?.get(1) ?: 0f)
         }
-        val pick = dev.patrickgold.florisboard.ime.nlp.latin.TouchHabits.current()
-            .pick(x / w, y / w, chars, centers, hit, isVkSplit)
+        // The letter typed just before in this word: a "q" makes the next tap far likelier a "u".
+        val prev = dev.patrickgold.florisboard.ime.nlp.latin.TouchTrace.lastChar()
+        val decision = dev.patrickgold.florisboard.ime.nlp.latin.TouchHabits.current()
+            .decide(x / w, y / w, chars, centers, hit, isVkSplit, prev)
+        if (decision.alt >= 0) {
+            vkLastSteps.habitAlt = near[decision.alt].computedData.code
+            vkLastSteps.habitMargin = decision.margin
+        }
+        val pick = decision.index
         if (pick < 0) return unchanged
+        vkLastSteps.habitMoved = true
         val b = near[pick].touchBounds
         return x.coerceIn(b.left + 1f, b.right - 1f) to y.coerceIn(b.top + 1f, b.bottom - 1f)
     }

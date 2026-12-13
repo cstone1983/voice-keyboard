@@ -157,6 +157,7 @@ class Report:
         self.centers = defaultdict(lambda: defaultdict(list))  # layout -> code -> [(kx, ky)]
         self.key_offsets = defaultdict(list)   # code -> [(dx, dy)] for kept letter taps
         self.letter_tap_list = []
+        self.kept_taps = []     # letter taps whose character stayed in the text (habit_replay.py)
 
     # -- one field --
     def add_session(self, sess):
@@ -297,6 +298,7 @@ class Report:
         for tid in kept_letters:
             tp = taps.get(tid)
             if tp and "x" in tp and "kx" in tp:
+                self.kept_taps.append(tp)
                 self.key_offsets[tp.get("k")].append((tp["x"] - tp["kx"], tp["y"] - tp["ky"]))
 
     def _mark_undone(self, rem, ins, at):

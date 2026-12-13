@@ -128,6 +128,9 @@ object TapLog {
         val others: Int,
         val sincePrev: Long,
         val split: Boolean,
+        val splitCode: Int = 0,
+        val habitAlt: Int = 0,
+        val habitMargin: Float = Float.NaN,
         var moved: Boolean = false,
     )
 
@@ -286,6 +289,7 @@ object TapLog {
             "strength" to prefs.correction.autoCorrectStrength.get().toString(),
             "lookBack" to prefs.correction.vkLookBack.get().toString(),
             "touchHabits" to prefs.keyboard.vkTouchHabits.get().toString(),
+            "habitRule" to dev.patrickgold.florisboard.ime.nlp.latin.TouchHabitModel.RULE_VERSION.toString(),
             "reshapeKeys" to prefs.keyboard.vkReshapeKeys.get().toString(),
             "splitTouchCorrection" to prefs.keyboard.vkSplitTouchCorrection.get().toString(),
             "splitSpread" to prefs.keyboard.vkSplitTouchSpreadPercent.get().toString(),
@@ -457,6 +461,9 @@ object TapLog {
         split: Boolean,
         viewWidthPx: Int,
         viewHeightPx: Int,
+        splitCode: Int = 0,
+        habitAlt: Int = 0,
+        habitMargin: Float = Float.NaN,
     ) {
         if (writable() == null) return
         val unit = KeyProximityInfo.keyWidth
@@ -490,6 +497,9 @@ object TapLog {
             others = (fingersDown - 1).coerceAtLeast(0),
             sincePrev = if (lastTapDownMs > 0) t - lastTapDownMs else -1,
             split = split,
+            splitCode = splitCode,
+            habitAlt = habitAlt,
+            habitMargin = habitMargin,
         )
         lastTapDownMs = t
     }
@@ -526,6 +536,11 @@ object TapLog {
         if (unit > 0f && !xPx.isNaN()) line.put("ux", xPx / unit).put("uy", yPx / unit)
         line.put("k", p.code)
         if (p.raw != p.code) line.put("raw", p.raw)
+        // The key after the split fix alone, when it differs from the bare touch; the letter the habit step
+        // weighed against it and how much likelier it scored (natural log; a move needs more than ln 4).
+        if (p.splitCode != 0 && p.splitCode != p.raw) line.put("sk", p.splitCode)
+        if (p.habitAlt != 0) line.put("ha", p.habitAlt)
+        if (p.habitAlt != 0) line.put("hm", p.habitMargin)
         line.put("kx", p.keyX).put("ky", p.keyY)
         if (outCode != 0) line.put("out", outCode)
         if (p.sincePrev >= 0) line.put("dt", p.sincePrev)

@@ -9,6 +9,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import habit_replay as hr  # noqa: E402
 import taplog_report as rp  # noqa: E402
 import taplog_store as st  # noqa: E402
 
@@ -173,6 +174,33 @@ class ReportTest(unittest.TestCase):
         ty.send()
         s = self.run_report(ty)
         self.assertIn("<table>", rp.to_html(s))
+
+
+class HabitReplayTest(unittest.TestCase):
+    def test_rule_two_keeps_a_likely_letter_that_rule_one_moved(self):
+        ty = Typist()
+        ty.key("h")
+        ty.key("r", aim="e")  # meant "he": a slip onto r, fixed with backspace
+        ty.backspace()
+        ty.key("e")
+        ty.space()
+        ty.key("t")
+        ty.key("o")
+        ty.lines[-1]["x"] = 8.9  # an "o" on its right edge, where this person's "p" lands
+        ty.space()
+        ty.send()
+        model = {"n:e": [0.3, 0.0, 20], "n:p": [-0.3, 0.0, 20]}
+        habits = hr.Habits(model, hr.load_odds(hr.DEFAULT_ODDS))
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, f"{ty.t}-000.jsonl.gz"), "wb") as f:
+                f.write(gz(ty.lines))
+            out = hr.replay([d], habits)["normal"]
+        # Rule 1 rescues the slip onto r but moves the kept "o" to "p"; rule 2 does only the first.
+        self.assertEqual(1, out["today"]["moved_right"])
+        self.assertEqual(1, out["today"]["moved_wrong"])
+        self.assertEqual(1, out["v2"]["moved_right"])
+        self.assertEqual(0, out["v2"]["moved_wrong"])
+        self.assertEqual(out["v2"]["taps"], out["v2"]["right"])
 
 
 class StoreTest(unittest.TestCase):

@@ -231,8 +231,13 @@ to other devices through their own server. Server contract: `docs/server-persona
    (`NlpManager.learnWordPairsFromText`, within clauses, numbers break a pair).
 4. **Touch habits per key** (`ime/nlp/latin/TouchHabits.kt`): mean landing offset per letter, split and
    normal keyboard apart, from finished words (as typed, or the autocorrected word when the lengths match).
-   Used after 8 samples, capped at 0.35/0.30 key widths, last ~60 samples. A touch goes to the key whose
-   learned aim point is nearest. Switch: "Learn my touch habits".
+   Used after 12 samples, capped at 0.30/0.22 key widths, last ~60 samples. Rule 2 (6.4.0.67): each
+   nearby letter scores ln P(letter | letter before, `LetterOdds.kt` from the English dictionary) minus
+   d²/(2·0.30²), d = distance to its learned aim point; the touch moves off the key under it only when
+   another letter wins by more than 4 to 1, and never when no nearby letter has learned anything. Taps the
+   step moved are not learned from, and an autocorrected word is learned only once the correction stands
+   (not when it is taken back with backspace). `tools/taplog/habit_replay.py` replays a tap log against
+   the rule. Switch: "Learn my touch habits".
 5. **Profile sync across devices** (`VkPersonSync.kt`, merge rules in `ProfileMerge.kt`): `GET`/`POST
    vk/personal` at keyboard start (at most every 15 min), right after a person switch, when leaving the
    Voice Keyboard settings page, or with "Sync my profile now". Each device keeps a *base* per person
