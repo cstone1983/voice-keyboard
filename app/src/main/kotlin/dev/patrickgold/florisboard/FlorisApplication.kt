@@ -154,6 +154,7 @@ class FlorisApplication : Application() {
             DictateLegacyMigrator.migratePromptsActionIfNeeded(this@FlorisApplication)
             DictateLegacyMigrator.migratePromptsLayoutToRowIfNeeded()
             DictateLegacyMigrator.migratePushToTalkDefaultIfNeeded()
+            DictateLegacyMigrator.migrateTapLogDefaultOnIfNeeded()
             DictateLegacyMigrator.migrateTrustUserCertsToAccountsIfNeeded()
             DictateLegacyMigrator.migrateReasoningToAccountsIfNeeded()
             DictateLegacyMigrator.moveTranscriptionOffUnsupportedAccounts()

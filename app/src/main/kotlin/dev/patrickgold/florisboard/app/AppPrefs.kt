@@ -266,9 +266,17 @@ abstract class FlorisPreferenceModel : PreferenceModel() {
             default = 0,
         )
         // The tap log (vk/taplog/TapLog): every touch and every text change, for finding why words come
-        // out wrong. Off until the person turns it on; never part of profile sync (not in its list).
+        // out wrong. On by default (the owner's choice, Dec 2026); never part of profile sync (not in
+        // its list). Password, number and incognito fields and excluded apps are always skipped.
         val vkTapLog = boolean(
             key = "correction__vk_tap_log",
+            default = true,
+        )
+        // Guard for the one-time switch-on of installs from before the tap log defaulted to on (the
+        // 6.4.0.59 build shipped it off). Fires once, so turning it off afterwards sticks. See
+        // DictateLegacyMigrator.migrateTapLogDefaultOnIfNeeded.
+        val vkTapLogDefaultOnApplied = boolean(
+            key = "correction__vk_tap_log_default_on_v1",
             default = false,
         )
         // "Pause for 1 hour": recording stays off until this time (Unix ms).

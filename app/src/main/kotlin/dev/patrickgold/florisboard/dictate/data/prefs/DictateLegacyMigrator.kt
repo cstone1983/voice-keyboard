@@ -381,6 +381,17 @@ object DictateLegacyMigrator {
     }
 
     /**
+     * Turns the tap log on once for installs from before it defaulted to on, so a keyboard already in
+     * use records like a fresh install. Fires once: switching it off afterwards sticks.
+     */
+    suspend fun migrateTapLogDefaultOnIfNeeded() {
+        val prefs by FlorisPreferenceStore
+        if (prefs.correction.vkTapLogDefaultOnApplied.get()) return
+        prefs.correction.vkTapLog.set(true)
+        prefs.correction.vkTapLogDefaultOnApplied.set(true)
+    }
+
+    /**
      * Moves "Trust user certificates" from the app onto each account (issue #383).
      *
      * Every account that existed while the app-wide switch was on keeps trusting them, so nothing that
