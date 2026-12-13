@@ -68,7 +68,6 @@ object TapLog {
     private const val CAUSE_TTL_MS = 1500L
     /** After a failure, uploads wait this long unless asked for by hand. */
     private const val RETRY_AFTER_MS = 5L * 60 * 1000
-    private const val UPLOAD_PATH = "taplog"
 
     enum class State { OFF, RECORDING, PAUSED, NOT_HERE, FULL }
 
@@ -615,7 +614,7 @@ object TapLog {
             }
             for (file in q.pending()) {
                 val reply = try {
-                    api.postFile("$UPLOAD_PATH?name=${file.name}", file, "application/gzip")
+                    api.postFile(TapLogUpload.path(file.name), file, "application/gzip")
                 } catch (e: VkLearningApi.HttpException) {
                     retryAfterMs = now() + RETRY_AFTER_MS
                     setError(if (e.status == 404) "server not ready" else "HTTP ${e.status}")
