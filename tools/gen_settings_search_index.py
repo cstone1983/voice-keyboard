@@ -6,6 +6,7 @@ SETTINGS = f"{ROOT}/app/src/main/kotlin/dev/patrickgold/florisboard/app/settings
 
 # screen composable -> Routes.Settings.X kotlin expression
 SCREEN_ROUTE = {
+    "VkHubScreen": "Routes.Settings.VkHub",
     "DictateScreen": "Routes.Settings.Dictate",
     "DictateLanguagesScreen": "Routes.Settings.DictateLanguages",
     "DictateProvidersScreen": "Routes.Settings.DictateProviders",
@@ -53,6 +54,7 @@ for s in ["DictateLanguagesScreen","DictateProvidersScreen","DictateMappingsScre
     PARENT[s] = DICTATE
 for s in ["PhysicalKeyboardScreen","BackupScreen","RestoreScreen"]:
     PARENT[s] = "R.string.settings__other__title"
+PARENT["DictateScreen"] = "R.string.vk_hub__title"
 PARENT["DictateAddProviderScreen"] = "R.string.dictate__providers_title"
 PARENT["InputFeedbackScreen"] = "R.string.settings__keyboard__title"
 PARENT["CustomSymbolsScreen"] = "R.string.settings__keyboard__title"

@@ -749,6 +749,37 @@
     <string name="pref__correction__vk_tap_log__delete__summary" comment="Summary of the delete action.">Only what has not reached your server yet</string>
     <string name="pref__correction__vk_tap_log__delete__confirm" comment="Confirmation message before deleting the phone's tap log batches.">Delete the taps and text changes still on this phone? What your server already has is kept.</string>
     <string name="pref__correction__vk_tap_log__dot__description" comment="Accessibility description of the small dot shown while the tap log records.">Tap log recording</string>
+    <!-- Voice Keyboard page: every setting this build adds, in one place. -->
+    <string name="vk_hub__title" comment="Title of the Voice Keyboard settings page and its home row.">Voice Keyboard</string>
+    <string name="vk_hub__summary" comment="Summary of the Voice Keyboard row on the settings home screen.">Your server, dictation, learning, typing extras, tap log</string>
+    <string name="vk_hub__group_server" comment="Preference group title on the Voice Keyboard page.">Your server</string>
+    <string name="vk_hub__server" comment="Preference title when the user's own server is connected.">Server</string>
+    <string name="vk_hub__server_connect" comment="Preference title when no own server is connected yet.">Connect your own server</string>
+    <string name="vk_hub__providers" comment="Preference title. Opens the list of all AI servers and cloud providers.">All AI providers</string>
+    <string name="vk_hub__sync_now" comment="Preference title. Syncs the keyboard profile with the user's server now.">Sync my profile now</string>
+    <string name="vk_hub__group_voice" comment="Preference group title on the Voice Keyboard page.">Voice and dictation</string>
+    <string name="vk_hub__voice_training" comment="Preference title. Opens the voice training screen.">Voice training</string>
+    <string name="vk_hub__hold_text" comment="Preference title.">Insert only the final text</string>
+    <string name="vk_hub__vocabulary" comment="Preference title.">Spell my names and words</string>
+    <string name="vk_hub__timing" comment="Preference title. Opens the dictation timing screen.">Dictation timing</string>
+    <string name="vk_hub__all_dictation" comment="Preference title. Opens the full dictation settings page.">All dictation settings</string>
+    <string name="vk_hub__group_learning" comment="Preference group title on the Voice Keyboard page.">Learning</string>
+    <string name="vk_hub__learn_corrections" comment="Preference title.">Learn from my corrections</string>
+    <string name="vk_hub__learn_style" comment="Preference title.">Learn my writing style</string>
+    <string name="vk_hub__learn_voice" comment="Preference title.">Help it learn my voice</string>
+    <string name="vk_hub__profile_sync" comment="Preference title.">Keep my keyboard profile on my server</string>
+    <string name="vk_hub__personal_model" comment="Preference title.">Use my own voice model</string>
+    <string name="vk_hub__progress" comment="Preference title. Opens the learning progress and privacy screen.">Progress, learned words, privacy</string>
+    <string name="vk_hub__group_typing" comment="Preference group title on the Voice Keyboard page.">Typing extras</string>
+    <string name="vk_hub__word_ranking" comment="Preference title.">Suggest my most-used words first</string>
+    <string name="vk_hub__needs_autocorrect" comment="Summary shown when a setting only works with autocorrect, which is switched off.">Needs Autocorrect, which is off (Typing settings)</string>
+    <string name="vk_hub__split_correction" comment="Preference title.">Split typing correction</string>
+    <string name="vk_hub__split_reach" comment="Preference title. Slider.">Reach correction (outward)</string>
+    <string name="vk_hub__split_lift" comment="Preference title. Slider.">Right thumb lift (of a row)</string>
+    <string name="vk_hub__touch_habits" comment="Preference title.">Learn my touch habits</string>
+    <string name="vk_hub__reshape_keys" comment="Preference title.">Reshape keys to my aim</string>
+    <string name="vk_hub__glide_split" comment="Preference title.">Swipe typing on the split keyboard</string>
+    <string name="vk_hub__all_typing" comment="Preference title. Opens the stock typing settings.">All typing settings</string>
     <string name="pref__correction__vk_changed_word_color__label" comment="Preference title. The color a changed word is shown in.">Changed word color</string>
     <string name="vk__changed_word_color__amber">Amber</string>
     <string name="vk__changed_word_color__blue">Blue</string>

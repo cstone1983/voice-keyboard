@@ -183,7 +183,7 @@ fun VkTrainingScreen() = FlorisScreen {
             scope.launch {
                 val acc = account
                 if (acc == null) {
-                    error = "Connect your own server first (Voice Keyboard → Your AI server)."
+                    error = "Connect your own server first (Voice Keyboard → Your server)."
                     phase = Phase.READY
                     return@launch
                 }

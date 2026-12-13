@@ -163,7 +163,7 @@ temperature 0.2 and `max_tokens` (≈ 2× input tokens + 50) confirmed on the wi
 
 ## Voice training (2026-11-14)
 
-Settings → Voice Keyboard → Learning → Voice training (`VkTrainingScreen`, `vk/training/VkTraining`):
+Settings → Voice Keyboard → Voice and dictation → Voice training (`VkTrainingScreen`, `vk/training/VkTraining`):
 - Reading rounds of 10 sentences (generic script: messages, numbers/dates/times, punctuation, home and
   tech; 3 per round built from the user's learned words from `vk/learned`) and free-talk prompts.
 - Each recording is transcribed by the user's server (no cleanup) and shown against the script with
@@ -208,7 +208,7 @@ Settings → Voice Keyboard → Learning → Voice training (`VkTrainingScreen`,
 - Ranking: a word used 3+ times earns a strip rank of 196 + 12·ln(uses), 209–250. It is lifted only when
   that beats its dictionary rank, and only for words the dictionary or personal dictionary knows (a slip
   typed often never becomes a suggestion). At most 3 lifted per strip; never auto-committed by this.
-- Switch: Voice Keyboard → Typing & autocorrect → "Suggest my most-used words first" (on).
+- Switch: Voice Keyboard → Typing extras → "Suggest my most-used words first" (on).
   "Forget everything" also clears the person's counts.
 - Possible later: a server `GET vk/words` to seed counts from past dictations/messages (server chat).
 
@@ -395,3 +395,11 @@ git merge upstream/main
 
 Conflicts are most likely in the files listed above. Re-run `tools/fetch-sherpa-onnx.sh` and the
 Bergamot build if their versions change.
+
+## Settings layout (Dec 2026)
+Everything this build adds sits behind one home row, Settings → Voice Keyboard (`VkHubScreen`), in five
+groups: Your server, Voice and dictation (with "All dictation settings" opening the Dictate page),
+Learning, Typing extras (Fix earlier words, recent-words bar and its color, split typing, touch habits)
+and Tap log. Dictate no longer has its own home row; its route is unchanged. Typing keeps only the stock
+rows, Autocorrect included. Only where rows show moved: preference keys are unchanged, so no saved value
+resets. The hub's rows are hand-added to `SettingsSearchIndex`.

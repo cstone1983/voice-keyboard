@@ -1,6 +1,6 @@
 # Tap log
 
-"Record my taps" (Settings > Typing > Tap log) writes down every touch on the keyboard and every change
+"Record my taps" (Settings > Voice Keyboard > Tap log) writes down every touch on the keyboard and every change
 to the text, so mistypes can be traced from the text that was sent back to the taps that typed it, even
 when the fix came several words later. It is on by default (and was switched on once for installs
 from before that); turning it off sticks.

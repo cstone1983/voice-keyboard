@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
@@ -249,17 +248,14 @@ fun HomeScreen() = FlorisScreen {
                 dictateContext.startActivity(TranscribeShareActivity.intentFor(dictateContext, uri))
             }
         }
-        // Voice Keyboard: one page for the own server, learning, autocorrect / split typing and dictation.
-        Preference(
-            icon = Icons.Default.Dns,
-            title = "Voice Keyboard",
-            summary = "Your AI server, learning, autocorrect, split typing",
-            onClick = { navController.navigate(Routes.Settings.VkHub) },
-        )
+        // Voice Keyboard: the one home row for everything this build adds (own server, voice and
+        // dictation, learning, typing extras, tap log). The Dictate page is reached from inside it, so it
+        // no longer has a home row of its own; its route is unchanged for links, the tour and search.
         Preference(
             icon = Icons.Default.Mic,
-            title = stringRes(R.string.dictate__title),
-            onClick = { navController.navigate(Routes.Settings.Dictate) },
+            title = stringRes(R.string.vk_hub__title),
+            summary = stringRes(R.string.vk_hub__summary),
+            onClick = { navController.navigate(Routes.Settings.VkHub) },
             trailing = {
                 IconButton(onClick = { transcribePicker.launch(TranscribeShareActivity.MIME_TYPES) }) {
                     Icon(
