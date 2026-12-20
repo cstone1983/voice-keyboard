@@ -87,6 +87,8 @@ class LatinLanguageProvider(context: Context) : SpellingProvider, SuggestionProv
         private const val SPLIT_AUTO_FREQ = 190
         /** Voice Keyboard: how much more common a fix must be to override a dictionary word. */
         private const val KNOWN_OVERRIDE_FREQ_GAP = 20
+        /** Voice Keyboard: sightings of a pair before a word no dictionary knows is offered after it. */
+        private const val UNKNOWN_PAIR_SIGHTINGS = 4
 
         // A prefix with more dictionary words than this is left to the plain completion walk (issue #381):
         // with over a thousand matches in ~64,000 words, the walk meets its eight within the first few
@@ -1188,6 +1190,7 @@ class LatinLanguageProvider(context: Context) : SpellingProvider, SuggestionProv
         // even with the large corpus tables; a handful of personal pairs is far thinner evidence and the
         // failure would be a word the user never typed appearing in place of one they did. Offering a
         // prediction risks nothing — it sits in the strip until it is chosen.
+        val pairVocabulary = if (prefs.wordLearningIsOn) userVocabularyFor(subtype) else null
         val learnedPairs = if (prefs.wordLearningIsOn) {
             dictLangFor(subtype)
                 ?.let { lang -> runCatching { LearnedWordsStore.bigrams(appContext, lang) }.getOrNull() }
@@ -1195,6 +1198,13 @@ class LatinLanguageProvider(context: Context) : SpellingProvider, SuggestionProv
                 .asSequence()
                 .filter { it.key.startsWith(prefix) && it.value >= WordLearningGate.SIGHTINGS_FOR_SUGGESTIONS }
                 .sortedByDescending { it.value }
+                // Voice Keyboard: a word neither dictionary knows is offered only once the pair has been
+                // typed [UNKNOWN_PAIR_SIGHTINGS] times. Twice was enough before, which is how a typo typed
+                // twice after the same word ("the telegra") came back as the next-word guess.
+                .filter { (key, count) ->
+                    val next = key.substring(prefix.length)
+                    count >= UNKNOWN_PAIR_SIGHTINGS || isKnownForPrediction(next, index, pairVocabulary)
+                }
                 .map { it.key.substring(prefix.length) }
                 .filter { it.isNotBlank() }
                 .toList()
@@ -1252,6 +1262,12 @@ class LatinLanguageProvider(context: Context) : SpellingProvider, SuggestionProv
                 isLearned = isLearned,
             )
         }
+    }
+
+    /** Voice Keyboard: whether [word] is in the dictionary or the personal dictionary. */
+    private fun isKnownForPrediction(word: String, index: LowerIndex, vocabulary: UserVocabulary?): Boolean {
+        val key = index.fold(word)
+        return index.freq.containsKey(key) || vocabulary?.byFold?.containsKey(key) == true
     }
 
     // --- Touch-decoded corrections (issue #242) -----------------------------------------------------

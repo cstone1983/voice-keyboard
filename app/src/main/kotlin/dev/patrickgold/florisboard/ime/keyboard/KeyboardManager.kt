@@ -1220,8 +1220,18 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
                     if (undone != null) {
                         model.noteRejection(e.fix, e.typo)
                     } else {
-                        model.noteFix(e.typo, e.fix)
-                        model.noteConfusionsOf(e.typo, e.fix)
+                        // Voice Keyboard: only slips, not one word swapped for another it means ("of" → "if"),
+                        // and key mix-ups only between keys near each other.
+                        val dict = dev.patrickgold.florisboard.ime.nlp.latin.PrefixLetterOdds.current
+                        val gate = dev.patrickgold.florisboard.ime.nlp.latin.FixLearningGate
+                        if (gate.mayLearnFix(e.typo, e.fix) { w -> dict?.freqOf(w) ?: 0 }) {
+                            model.noteFix(e.typo, e.fix)
+                            model.noteConfusionsOf(e.typo, e.fix) { a, b ->
+                                gate.mayLearnConfusion(
+                                    dev.patrickgold.florisboard.ime.nlp.latin.KeyProximityInfo.normSqDistance(a.lowercaseChar(), b.lowercaseChar()),
+                                )
+                            }
+                        }
                     }
                 }
                 is dev.patrickgold.florisboard.ime.nlp.latin.EditDiffLearner.Event.Split -> {

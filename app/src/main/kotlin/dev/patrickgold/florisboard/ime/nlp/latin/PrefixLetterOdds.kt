@@ -67,6 +67,15 @@ class PrefixLetterOdds(val index: TouchBeamDecoder.PrefixIndex) {
         return (cum[b] - cum[a]) / ctx.total
     }
 
+    /** The dictionary frequency (0..255) of [word], or 0 when the dictionary does not have it. */
+    fun freqOf(word: String): Int {
+        val w = word.lowercase()
+        val packed = index.rangeOf(w)
+        if (packed < 0 || index.freqs.size != index.words.size) return 0
+        val lo = (packed ushr 32).toInt()
+        return if (index.words[lo] == w) index.freqs[lo] else 0
+    }
+
     /** ln of the mixed odds of [c] next: [LAMBDA] × [share] plus the rest × exp([letterOddsLn]). */
     fun ln(ctx: Context, c: Char, letterOddsLn: Float): Float {
         val mixed = LAMBDA * share(ctx, c) + (1.0 - LAMBDA) * exp(letterOddsLn.toDouble())

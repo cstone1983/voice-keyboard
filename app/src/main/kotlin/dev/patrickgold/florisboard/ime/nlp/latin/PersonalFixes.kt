@@ -95,14 +95,20 @@ class PersonalFixModel {
         changes++
     }
 
-    /** Letters swapped at equal positions of a same-length fix: those are key mix-ups. */
+    /**
+     * Letters swapped at equal positions of a same-length fix: those are key mix-ups. Voice Keyboard: only
+     * between keys [near] each other ([FixLearningGate.mayLearnConfusion]); a swap across the keyboard is
+     * a different word, not a mis-tap.
+     */
     @Synchronized
-    fun noteConfusionsOf(typo: String, fix: String) {
+    fun noteConfusionsOf(typo: String, fix: String, near: (Char, Char) -> Boolean = { _, _ -> true }) {
         if (typo.length != fix.length) return
         var diffs = 0
         for (i in typo.indices) if (!typo[i].equals(fix[i], ignoreCase = true)) diffs++
         if (diffs == 0 || diffs > 2) return
-        for (i in typo.indices) if (!typo[i].equals(fix[i], ignoreCase = true)) noteConfusion(typo[i], fix[i])
+        for (i in typo.indices) {
+            if (!typo[i].equals(fix[i], ignoreCase = true) && near(typo[i], fix[i])) noteConfusion(typo[i], fix[i])
+        }
     }
 
     /** How often [typed] was hit when [meant] was meant (either way round counts a little). */

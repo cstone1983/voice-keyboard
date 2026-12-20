@@ -260,6 +260,16 @@ typed, or one of 2 letters or fewer for a typed word of 4 or more (`AutoCommitGa
 in `NlpManager` to every provider); it stays in the strip. "Add apostrophes for you" (Typing settings, on
 by default, needs autocorrect): Space writes `im` as I'm and `dont` as don't, for the spellings in
 `MissingApostrophes.kt` only, never ill/well/were/its; taken back twice, it stops for that word.
+
+Learning, after 6.4.0.69: a hand fix is learned only when it looks like a slip. A word cut short or
+carried on ("telegra" → "telegr"), or two letters gained or lost, is no fix (`EditDiffLearner.classify`);
+a dictionary word changed to another is learned only when the new one is at least 20 more common on the
+0..255 scale ("ans" → "and" yes, "of" → "if" no), and a key mix-up only between keys within 1.8 key widths
+(`FixLearningGate`). A learned word pair predicts a word no dictionary knows only after 4 sightings
+(`LatinLanguageProvider.UNKNOWN_PAIR_SIGHTINGS`). On the voice server (learn.py, Dec 20): a dictation rewrite
+between ordinary dictionary words, or of a 1 or 2 letter word, needs 4 sightings instead of 2. A nightly
+Claude review (voice server `/opt/voice/word-review`, n8n "vk-word-review", 3 AM ET) removes clear typos
+from the synced profile and keeps a never-learn list.
 "Forget everything" also clears the person's counts, touch habits and sync state on the phone.
 
 ## Learning from typing mistakes (2026-11-19)

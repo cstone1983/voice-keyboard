@@ -99,9 +99,17 @@ object EditDiffLearner {
             val b = clean(new[0])
             if (!isWord(a) || !isWord(b) || a.length < 2 || b.length < 2) return null
             if (a.equals(b, ignoreCase = true)) return null // only the case changed
-            val d = distance(a.lowercase(), b.lowercase())
+            val la = a.lowercase()
+            val lb = b.lowercase()
+            val d = distance(la, lb)
             // Similar words only: anything further is a different word, i.e. a change of mind.
             if (d > 2 || d > max(a.length, b.length) / 2) return null
+            // Voice Keyboard: only what a slip produces. A word cut short or carried on ("telegra" →
+            // "telegr", "seem" → "seems") is a word being written or reworded, and one that lost or gained
+            // two letters or more ("sheis" → "she") is part of a larger edit. Both were learned as fixes and
+            // came back as wrong suggestions (word audits of Dec 9 and 20 2026).
+            if (la.startsWith(lb) || lb.startsWith(la)) return null
+            if (kotlin.math.abs(a.length - b.length) >= 2) return null
             return Event.Fixed(a, b)
         }
         if (old.size == 1 && new.size == 2) {
