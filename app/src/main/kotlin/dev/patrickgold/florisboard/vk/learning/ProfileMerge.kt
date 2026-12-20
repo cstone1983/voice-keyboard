@@ -32,6 +32,9 @@ import kotlin.math.max
  */
 object ProfileMerge {
 
+    /** Smallest word-score gain that counts as use on this device (one use adds 1.0). */
+    const val MIN_WORD_GAIN = 0.01
+
     data class Counted(val word: String, val count: Int, val lastUsed: Long)
 
     data class DictWord(val word: String, val locale: String?, val shortcut: String?)
@@ -65,7 +68,12 @@ object ProfileMerge {
         return out
     }
 
-    /** Word-use scores ([score, lastUsed]), compared decayed to [nowSec]. Never deleted (they fade). */
+    /**
+     * Word-use scores ([score, lastUsed]), compared decayed to [nowSec]. A word removed on the server (or
+     * on another device) stays removed unless it was used here since the base: what this device gained is
+     * all it brings back, and a gain under [MIN_WORD_GAIN] is rounding and timing noise, not a use (one
+     * use adds 1.0).
+     */
     fun words(
         remote: Map<String, Pair<Double, Long>>?,
         local: Map<String, Pair<Double, Long>>,
@@ -79,7 +87,7 @@ object ProfileMerge {
             val r = remote?.get(k)
             val l = local[k]
             val b = base?.get(k)
-            val gained = max(0.0, d(l) - d(b))
+            val gained = (d(l) - d(b)).takeIf { it >= MIN_WORD_GAIN } ?: 0.0
             val score = d(r) + gained
             if (score <= 0.0) continue
             out[k] = score to nowSec

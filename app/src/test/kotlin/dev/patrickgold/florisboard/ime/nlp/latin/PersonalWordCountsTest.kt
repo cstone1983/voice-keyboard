@@ -64,4 +64,21 @@ class PersonalWordCountsTest {
         assertNotEquals(PersonalWordCounts.keyFor("alice"), PersonalWordCounts.keyFor("bob"))
         dir.deleteRecursively()
     }
+
+    @Test
+    fun `words the merge dropped are removed here unless used during the sync`() {
+        val now = 1_800_000_000L
+        val c = PersonalWordCounts(null).apply { useUser("a") }
+        c.count("tha tha tha", now)
+        c.count("hello hello hello", now)
+        c.count("later later later", now)
+        val atMerge = c.export().filterKeys { it != "later" }
+        c.count("hello", now + 5) // typed while the sync ran
+        // The server dropped "tha" and "hello"; "later" was not in the copy the sync read.
+        c.applyMerged(merged = mapOf("other" to (2.0 to now)), atMerge = atMerge, nowSec = now + 10)
+        assertEquals(0.0, c.scoreOf("tha", now + 10))
+        assertTrue(c.scoreOf("hello", now + 10) > 3.0)
+        assertTrue(c.scoreOf("later", now + 10) > 2.9)
+        assertEquals(2.0, c.scoreOf("other", now + 10), 1e-3)
+    }
 }

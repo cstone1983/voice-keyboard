@@ -120,7 +120,9 @@ class PersonalWordCounts(private val dir: File?) {
 
     /**
      * Writes a merged profile's counts back: each word becomes its merged score plus whatever it gained
-     * here while the sync ran (since [atMerge] was read). Words the merge does not mention stay.
+     * here while the sync ran (since [atMerge] was read). A word the merge dropped (removed on the server
+     * or another device) goes here too, unless it was used while the sync ran. Words that were not here
+     * when the sync read the counts stay.
      */
     @Synchronized
     fun applyMerged(
@@ -135,6 +137,14 @@ class PersonalWordCounts(private val dir: File?) {
             words[w] = Entry(score, nowSec)
             dirty++
         }
+        val kept = merged.keys.mapTo(HashSet()) { it.lowercase() }
+        val gone = words.entries.filter { (w, e) ->
+            w !in kept && atMerge[w]?.let { b ->
+                decayed(e.score, e.lastUsed, nowSec) < decayed(b.first, b.second, nowSec) + USED_DURING_SYNC
+            } == true
+        }.map { it.key }
+        for (w in gone) words.remove(w)
+        dirty += gone.size
         if (words.size > MAX_WORDS) prune(nowSec)
         flush(nowSec)
     }
@@ -197,6 +207,8 @@ class PersonalWordCounts(private val dir: File?) {
         private const val MIN_LENGTH = 2
         private const val MAX_LENGTH = 32
         private const val MAX_WORDS = 6000
+        /** A word used while a sync ran gained at least this much (one use adds 1.0). */
+        private const val USED_DURING_SYNC = 0.5
         private const val PRUNE_TO = 4000
         private const val SAVE_EVERY = 25
         private const val SAVE_AFTER_SEC = 60L

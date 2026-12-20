@@ -57,6 +57,33 @@ class ProfileMergeTest {
     }
 
     @Test
+    fun `a word score removed on the server stays removed`() {
+        val now = 1_800_000_000L
+        // Synced at now - 60; the base was rounded to three decimals, the phone's copy was written a few
+        // seconds later. Neither is a use, so the word must not go back up.
+        val merged = ProfileMerge.words(
+            remote = mapOf("other" to (3.0 to now)),
+            local = mapOf("tha" to (4.8004 to now - 55)),
+            base = mapOf("tha" to (4.8 to now - 60)),
+            nowSec = now,
+        )
+        assertFalse("tha" in merged)
+        assertTrue("other" in merged)
+    }
+
+    @Test
+    fun `a word removed on the server comes back only if it was used here since`() {
+        val now = 1_800_000_000L
+        val merged = ProfileMerge.words(
+            remote = emptyMap(),
+            local = mapOf("tha" to (5.8 to now)),
+            base = mapOf("tha" to (4.8 to now)),
+            nowSec = now,
+        )
+        assertEquals(1.0, merged["tha"]!!.first, 1e-6)
+    }
+
+    @Test
     fun `settings changed on another device come down, changed here go up`() {
         val base = mapOf("autocorrect" to "true", "spread" to "15")
         val merged = ProfileMerge.settings(
