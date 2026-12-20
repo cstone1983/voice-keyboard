@@ -36,6 +36,7 @@ import dev.patrickgold.florisboard.ime.media.emoji.EmojiSuggestionProvider
 import dev.patrickgold.florisboard.ime.media.emoji.EmojiSuggestionType
 import dev.patrickgold.florisboard.ime.media.emoji.emojiQuerySource
 import dev.patrickgold.florisboard.ime.nlp.han.HanShapeBasedLanguageProvider
+import dev.patrickgold.florisboard.ime.nlp.latin.AutoCommitGate
 import dev.patrickgold.florisboard.ime.nlp.latin.LatinLanguageProvider
 import dev.patrickgold.florisboard.ime.nlp.latin.LookBackJudge
 import dev.patrickgold.florisboard.ime.nlp.latin.LookBackText
@@ -372,7 +373,7 @@ class NlpManager(context: Context) {
         val word = content.composingText.toString()
         suggestJob?.cancel()
         suggestJob = scope.launch {
-            val candidates = computeSuggestions(subtype, content)
+            val candidates = withShrinkGuard(word, computeSuggestions(subtype, content))
             internalSuggestionsGuard.withLock {
                 if (internalSuggestions.first < reqTime) {
                     suggestionsWord = word
@@ -518,6 +519,25 @@ class NlpManager(context: Context) {
         val forWord = suggestionsWord
         if (forWord != null && forWord != composingWord.toString()) return null
         return activeCandidates.firstOrNull { it.isEligibleForAutoCommit }
+    }
+
+    /**
+     * Voice Keyboard: takes the silent swap away from a correction that would drop too much of what was
+     * typed ([AutoCommitGate.lengthAllows]). It stays in the strip, one tap away; only Space leaves the word
+     * as typed. Done here, once for every provider and every kind of fix, so the strip never shows a word as
+     * the one Space will take when it is not.
+     */
+    private fun withShrinkGuard(word: String, candidates: List<SuggestionCandidate>): List<SuggestionCandidate> {
+        if (word.isEmpty()) return candidates
+        return candidates.map { c ->
+            if (c.isEligibleForAutoCommit && c is WordSuggestionCandidate &&
+                !AutoCommitGate.lengthAllows(word, c.text)
+            ) {
+                c.copy(isEligibleForAutoCommit = false)
+            } else {
+                c
+            }
+        }
     }
 
     /** Outcome of [addToUserDictionary], so the caller knows what (if anything) to tell the user. */

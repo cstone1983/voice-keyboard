@@ -91,6 +91,16 @@ fun TypingScreen() = FlorisScreen {
                 summary = stringRes(R.string.pref__suggestion__auto_correct__summary),
                 enabledIf = { prefs.suggestion.enabled isEqualTo true },
             )
+            SwitchPreference(
+                prefs.suggestion.addApostrophes,
+                modifier = Modifier.settingsSearchAnchor("pref__suggestion__vk_add_apostrophes__label"),
+                title = stringRes(R.string.pref__suggestion__vk_add_apostrophes__label),
+                summary = stringRes(R.string.pref__suggestion__vk_add_apostrophes__summary),
+                enabledIf = {
+                    prefs.suggestion.enabled isEqualTo true &&
+                        prefs.suggestion.autoCorrect isEqualTo true
+                },
+            )
             ListPreference(
                 prefs.correction.autoCorrectStrength,
                 modifier = Modifier.settingsSearchAnchor("pref__correction__auto_correct_strength__label"),

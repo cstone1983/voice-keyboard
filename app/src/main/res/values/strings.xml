@@ -724,6 +724,8 @@
     <string name="pref__suggestion__enabled__summary" comment="Preference summary">Provides suggestions while you type</string>
     <string name="pref__suggestion__auto_correct__label" comment="Preference title">Auto-correct</string>
     <string name="pref__suggestion__auto_correct__summary" comment="Preference summary">Automatically fix typos when you type a space</string>
+    <string name="pref__suggestion__vk_add_apostrophes__label" comment="Preference title">Add apostrophes for you</string>
+    <string name="pref__suggestion__vk_add_apostrophes__summary" comment="Preference summary">Space turns im into I\'m and dont into don\'t</string>
     <string name="pref__correction__auto_correct_strength__label" comment="Preference title. How readily auto-correct replaces a word on its own.">Auto-correct strength</string>
     <string name="pref__correction__vk_look_back__label" comment="Preference title. Autocorrect looks again at the last words once the next words are typed.">Fix earlier words</string>
     <string name="pref__correction__vk_look_back__summary" comment="Preference summary for the look-back autocorrect switch.">Once you type a word or two more, re-check the words before them with both sides of context, and fix typos and wrong words (like \"of\" for \"if\")</string>

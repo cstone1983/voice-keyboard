@@ -1522,6 +1522,8 @@ class LatinLanguageProvider(context: Context) : SpellingProvider, SuggestionProv
         resolvedDictLang.clear()
         maybeDownloadDict(subtype)
         wordDataFor(subtype)
+        // Voice Keyboard: the touch-habit step reads the next letter's odds from this dictionary.
+        prefixIndexFor(subtype)?.let { PrefixLetterOdds.install(it) }
         // Housekeeping for the learned vocabulary (issue #318) rides along here: it is the one moment per
         // language change that is already off the typing path and already expected to touch storage.
         if (prefs.wordLearningIsOn) {
@@ -1670,6 +1672,8 @@ class LatinLanguageProvider(context: Context) : SpellingProvider, SuggestionProv
         val word = content.composingText
         // Nothing being composed: offer likely continuations of the previous word instead (issue #245).
         if (word.isEmpty()) return nextWordPredictions(subtype, content, maxCandidateCount)
+        // Voice Keyboard: keep the touch-habit step on the dictionary in use (cached; a no-op when unchanged).
+        prefixIndexFor(subtype)?.let { PrefixLetterOdds.install(it) }
 
         val wantCapitalized = word.first().isUpperCase()
         fun cased(dictWord: String): String =
@@ -1835,6 +1839,35 @@ class LatinLanguageProvider(context: Context) : SpellingProvider, SuggestionProv
                         ),
                     )
                 }
+            }
+        }
+
+        // Voice Keyboard: contractions typed without their apostrophe ("im", "dont"), written out in full by
+        // Space when the person asked for it. Only the spellings [MissingApostrophes] lists, which are never
+        // words of their own; "ill", "well" and "its" stay with the tap-only restoration below. Ahead of it,
+        // so "im" (too short for that block) is covered and the form leads the strip. The typed spelling
+        // stays tappable and left-most (issue #150), and taking the change back twice blocks it for good,
+        // like any other correction.
+        if (index.lang == MissingApostrophes.LANG) {
+            val form = MissingApostrophes.formFor(word)
+            if (form != null) {
+                out.putIfAbsent(
+                    word.lowercase(),
+                    WordSuggestionCandidate(
+                        text = word, confidence = 1.0, isEligibleForAutoCommit = false, sourceProvider = this,
+                    ),
+                )
+                out.putIfAbsent(
+                    form.lowercase(),
+                    WordSuggestionCandidate(
+                        text = form,
+                        confidence = 1.0,
+                        isEligibleForAutoCommit = autoCorrectOn && prefs.suggestion.addApostrophes.get() &&
+                            out.none { it.value.isEligibleForAutoCommit } &&
+                            !PersonalFixes.current().isBlocked(word.toString(), form),
+                        sourceProvider = this,
+                    ),
+                )
             }
         }
 

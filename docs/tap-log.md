@@ -32,7 +32,7 @@ from the keyboard's top left corner.
 
 | `e` | What | Fields |
 |---|---|---|
-| `field` | A field opened | `v` format (1), `app`, `fid`, `it` input type, `io` IME options, `act` action, `ver` app version, `re` restarted, `sw`/`sh` screen dp, `ori`, `dpi`, `set` typing settings (`habitRule` = version of the touch-habit rule, 2 from 6.4.0.67) |
+| `field` | A field opened | `v` format (1), `app`, `fid`, `it` input type, `io` IME options, `act` action, `ver` app version, `re` restarted, `sw`/`sh` screen dp, `ori`, `dpi`, `set` typing settings (`habitRule` = version of the touch-habit rule: 2 from 6.4.0.67, 3 (word typed so far) from the first build after 6.4.0.69) |
 | `kb` | Keyboard size changed | `w`, `h` px, `kw` key width px, `split` |
 | `tap` | One touch, down to up (`t` is the down time) | `id`, `dur` ms, `x`,`y` landing, `ux`,`uy` lift, `k` key chosen, `raw` key under the touch itself when different, `sk` key after the split-keyboard fix alone when different from `raw`, `ha` the letter the touch-habit step weighed against the key under the touch and `hm` how much likelier it scored, as a natural log (the step moves the touch to `ha` only above ln 4 ≈ 1.39), `kx`,`ky` chosen key's center, `out` code sent (absent: nothing), `dt` ms since the previous down, `multi` other fingers down, `sh` shift (1 manual, 2 auto, 3 caps lock), `split`, `moved` slid onto another key, `slid` swipe, `lp` long press, `pick` popup entry, `cancel` |
 | `ed` | One change to the text | `at`, `del` removed, `ins` inserted, `s`/`en` selection after, `by` cause, `tap` tap id, `k` key code, `x` reported by the editor rather than made by the keyboard's own bookkeeping |

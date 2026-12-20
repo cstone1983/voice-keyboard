@@ -238,6 +238,10 @@ to other devices through their own server. Server contract: `docs/server-persona
    step moved are not learned from, and an autocorrected word is learned only once the correction stands
    (not when it is taken back with backspace). `tools/taplog/habit_replay.py` replays a tap log against
    the rule. Switch: "Learn my touch habits".
+   Rule 3 (after 6.4.0.69, `PrefixLetterOdds.kt`): where the dictionary continues the word typed so far,
+   the letter odds are 0.8 × the share of dictionary weight (2^(freq/16)) in words going on with that
+   letter plus 0.2 × the rule 2 odds; the first letter, and a word the dictionary does not continue, stay
+   on rule 2. Replay of Dec 13 to 20 2026: 406 letters on the wrong key became 338, wrong moves 11 to 12.
 5. **Profile sync across devices** (`VkPersonSync.kt`, merge rules in `ProfileMerge.kt`): `GET`/`POST
    vk/personal` at keyboard start (at most every 15 min), right after a person switch, when leaving the
    Voice Keyboard settings page, or with "Sync my profile now". Each device keeps a *base* per person
@@ -250,6 +254,12 @@ to other devices through their own server. Server contract: `docs/server-persona
    the own server. Switch: "Use my own voice model".
 
 Also: a spoken "comma" next to a comma that is already there no longer gives ",," (`VkCleanup`).
+
+Autocorrect, after 6.4.0.69: Space never swaps in a correction 3 or more letters shorter than the word
+typed, or one of 2 letters or fewer for a typed word of 4 or more (`AutoCommitGate.lengthAllows`, applied
+in `NlpManager` to every provider); it stays in the strip. "Add apostrophes for you" (Typing settings, on
+by default, needs autocorrect): Space writes `im` as I'm and `dont` as don't, for the spellings in
+`MissingApostrophes.kt` only, never ill/well/were/its; taken back twice, it stops for that word.
 "Forget everything" also clears the person's counts, touch habits and sync state on the phone.
 
 ## Learning from typing mistakes (2026-11-19)

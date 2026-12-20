@@ -114,7 +114,8 @@ class TouchHabitModel {
     /**
      * Which of the candidate keys a touch at ([x], [y]) was aimed at. [centers] is `cx0, cy0, …` for
      * [chars], all in key widths; [prev] is the letter typed just before in the same word (null at the
-     * start of a word). Returns the index into [chars], or -1 to keep the key that was hit ([hit]).
+     * start of a word), [wordSoFar] the whole word typed so far. Returns the index into [chars], or -1 to
+     * keep the key that was hit ([hit]).
      */
     fun pick(
         x: Float,
@@ -124,12 +125,18 @@ class TouchHabitModel {
         hit: Int,
         split: Boolean,
         prev: Char? = null,
-    ): Int = decide(x, y, chars, centers, hit, split, prev).index
+        wordSoFar: CharSequence? = null,
+        odds: PrefixLetterOdds? = PrefixLetterOdds.current,
+    ): Int = decide(x, y, chars, centers, hit, split, prev, wordSoFar, odds).index
 
     /**
      * Each nearby letter gets a score: how near the touch is to where this person's taps for that letter
      * land (a spread of [SPREAD] key widths), plus how often that letter follows [prev] ([LetterOdds]).
      * The touch moves only when another letter scores [MIN_ODDS] times as likely as the key hit.
+     *
+     * Since v3 the letter odds come from the whole word typed so far ([wordSoFar]) where the dictionary
+     * ([odds]) continues it, mixed with the one-letter odds ([PrefixLetterOdds]); otherwise, and at the
+     * first letter of a word, the one-letter odds alone, as in v2.
      *
      * Before v2 the touch simply went to the nearest learned aim point. That ignored how often each
      * letter is typed, so a tap on the edge of "o" went to "p" whenever this person's "p" landed toward
@@ -144,6 +151,8 @@ class TouchHabitModel {
         hit: Int,
         split: Boolean,
         prev: Char? = null,
+        wordSoFar: CharSequence? = null,
+        odds: PrefixLetterOdds? = PrefixLetterOdds.current,
     ): Decision {
         if (hit !in chars.indices || !chars[hit].isLetter()) return Decision.KEEP
         var anyLearned = false
@@ -152,6 +161,7 @@ class TouchHabitModel {
             if (!c.isLetter()) continue
             if (LetterOdds.ln(prev, c) == null) priorsKnown = false
         }
+        val context = if (priorsKnown && odds != null) odds.contextFor(wordSoFar) else null
         val scores = FloatArray(chars.size) { Float.NaN }
         for (i in chars.indices) {
             if (!chars[i].isLetter()) continue
@@ -161,7 +171,8 @@ class TouchHabitModel {
             val ey = centers[i * 2 + 1] + (off?.get(1) ?: 0f)
             val d = (x - ex) * (x - ex) + (y - ey) * (y - ey)
             // With a letter outside a–z among them, letter odds would favour the a–z ones: distance only.
-            val prior = if (priorsKnown) LetterOdds.ln(prev, chars[i]) ?: 0f else 0f
+            val letterOdds = if (priorsKnown) LetterOdds.ln(prev, chars[i]) ?: 0f else 0f
+            val prior = if (context != null) odds!!.ln(context, chars[i], letterOdds) else letterOdds
             scores[i] = prior - d / (2f * SPREAD * SPREAD)
         }
         // Nothing learned yet: the habit step has no opinion of its own and leaves the touch alone.
@@ -218,8 +229,8 @@ class TouchHabitModel {
         /** How many times as likely another key must be before the touch is moved to it. */
         const val MIN_ODDS = 4f
         private val LN_MIN_ODDS = kotlin.math.ln(MIN_ODDS)
-        /** The version of the habit rule, for the tap log (2: letter odds, see [decide]). */
-        const val RULE_VERSION = 2
+        /** The version of the habit rule, for the tap log (2: letter odds, 3: word-so-far odds, see [decide]). */
+        const val RULE_VERSION = 3
         private val ENTRY = Regex("\"([sn]:.)\":\\[(-?[0-9.]+),(-?[0-9.]+),([0-9.]+)]")
 
         fun keyOf(split: Boolean, c: Char) = (if (split) "s:" else "n:") + c

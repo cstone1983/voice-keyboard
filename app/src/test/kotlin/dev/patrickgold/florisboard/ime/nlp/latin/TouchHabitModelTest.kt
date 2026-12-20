@@ -168,4 +168,37 @@ class TouchHabitModelTest {
         b.merge(a.toJson())
         assertEquals(0.2f, assertNotNull(b.offsetOf('v', true))[0], 1e-3f)
     }
+
+    // Rule 3: the word typed so far. "than", "thank" and "that" are the only words after "tha".
+    private val thaOdds = PrefixLetterOdds(
+        TouchBeamDecoder.PrefixIndex(arrayOf("than", "thank", "that"), intArrayOf(230, 200, 250)),
+    )
+
+    @Test
+    fun `the word so far moves a touch the letter before alone would leave`() {
+        val m = TouchHabitModel()
+        m.teachV(0f, 12)
+        // 0.35 past "b" toward "n": after "a" an "n" is likelier, but not 4 times over at this distance.
+        assertEquals(-1, m.pick(1.35f, 0f, chars, centers, hit = 1, split = true, prev = 'a', odds = null))
+        // After "tha" no word goes on with "b": moved to "n".
+        assertEquals(2, m.pick(1.35f, 0f, chars, centers, hit = 1, split = true, prev = 'a', wordSoFar = "tha", odds = thaOdds))
+    }
+
+    @Test
+    fun `a word the dictionary does not continue falls back to the letter before`() {
+        val m = TouchHabitModel()
+        m.teachV(0f, 12)
+        val rule2 = m.decide(1.35f, 0f, chars, centers, hit = 1, split = true, prev = 'a', odds = null)
+        val rule3 = m.decide(1.35f, 0f, chars, centers, hit = 1, split = true, prev = 'a', wordSoFar = "xqa", odds = thaOdds)
+        assertEquals(rule2, rule3)
+    }
+
+    @Test
+    fun `the first letter of a word is decided as before`() {
+        val m = TouchHabitModel()
+        m.teachV(0f, 12)
+        val rule2 = m.decide(1.35f, 0f, chars, centers, hit = 1, split = true, prev = null, odds = null)
+        val rule3 = m.decide(1.35f, 0f, chars, centers, hit = 1, split = true, prev = null, wordSoFar = "", odds = thaOdds)
+        assertEquals(rule2, rule3)
+    }
 }

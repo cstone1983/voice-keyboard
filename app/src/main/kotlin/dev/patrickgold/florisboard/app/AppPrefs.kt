@@ -1892,6 +1892,14 @@ abstract class FlorisPreferenceModel : PreferenceModel() {
             key = "suggestion__auto_correct",
             default = true,
         )
+        // Voice Keyboard: Space writes "im" as "I'm" and "dont" as "don't" ([MissingApostrophes]), for the
+        // spellings that are never words of their own. On by default because it was asked for; it has its
+        // own switch for anyone who leaves the apostrophes out on purpose. Needs [autoCorrect] on too, since
+        // it is a silent change like any other.
+        val addApostrophes = boolean(
+            key = "suggestion__vk_add_apostrophes",
+            default = true,
+        )
         // Multilingual typing (issue #190): accept words from every configured keyboard language, not just
         // the active one, so a bilingual's second-language words aren't flagged as typos or autocorrected
         // away. Opt-in; leaves single-language behavior unchanged when off.

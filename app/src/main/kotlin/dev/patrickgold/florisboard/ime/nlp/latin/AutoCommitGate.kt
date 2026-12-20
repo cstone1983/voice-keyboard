@@ -92,4 +92,34 @@ object AutoCommitGate {
         if (tapCount <= 0) return false
         return totalCost <= budgetPerTap(strength) * tapCount
     }
+
+    /**
+     * Voice Keyboard: the most letters a silent correction may drop from what was typed.
+     *
+     * Measured on the tap log (Dec 13 to 20 2026): corrections that kept the length were taken back 12 % of
+     * the time, those that dropped one letter 50 %, and those that dropped three or more, or turned a word of
+     * four or more letters into one of two ("ex", "wa", "ha", "de"), 12 times out of 19. Blocking those costs
+     * 7 corrections that were kept, and every one of them is still offered in the strip.
+     */
+    const val MAX_SHRINK = 2
+
+    /** Shortest typed word whose correction may not be a [MAX_FRAGMENT]-letter word or shorter. */
+    const val FRAGMENT_FROM = 4
+
+    /** See [FRAGMENT_FROM]. */
+    const val MAX_FRAGMENT = 2
+
+    /**
+     * True when [correction] may silently replace [typed] as far as length goes: it is not
+     * [MAX_SHRINK] + 1 or more letters shorter, and a word of [FRAGMENT_FROM] letters or more does not turn
+     * into a fragment of [MAX_FRAGMENT] letters or fewer. Only letters count, so an apostrophe added
+     * ("dont" → "don't") or a space ("thisbis" → "this is") never counts against a correction.
+     */
+    fun lengthAllows(typed: CharSequence, correction: CharSequence): Boolean {
+        val t = typed.count { it.isLetter() }
+        val c = correction.count { it.isLetter() }
+        if (t - c > MAX_SHRINK) return false
+        if (t >= FRAGMENT_FROM && c <= MAX_FRAGMENT) return false
+        return true
+    }
 }

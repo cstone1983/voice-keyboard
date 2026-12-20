@@ -113,10 +113,12 @@ class TextKeyboard(
             centers[i * 2] = c.x / w + (shift?.get(0) ?: 0f)
             centers[i * 2 + 1] = c.y / w + (shift?.get(1) ?: 0f)
         }
-        // The letter typed just before in this word: a "q" makes the next tap far likelier a "u".
+        // The letter typed just before in this word: a "q" makes the next tap far likelier a "u". And the
+        // whole word so far: after "tha" the dictionary leaves room for "n" and "t", hardly for "y".
         val prev = dev.patrickgold.florisboard.ime.nlp.latin.TouchTrace.lastChar()
+        val wordSoFar = dev.patrickgold.florisboard.ime.nlp.latin.TouchTrace.currentWord()
         val decision = dev.patrickgold.florisboard.ime.nlp.latin.TouchHabits.current()
-            .decide(x / w, y / w, chars, centers, hit, isVkSplit, prev)
+            .decide(x / w, y / w, chars, centers, hit, isVkSplit, prev, wordSoFar)
         if (decision.alt >= 0) {
             vkLastSteps.habitAlt = near[decision.alt].computedData.code
             vkLastSteps.habitMargin = decision.margin

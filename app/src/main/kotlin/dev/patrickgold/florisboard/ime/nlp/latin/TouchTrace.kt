@@ -165,6 +165,13 @@ object TouchTrace {
     @Synchronized
     fun lastChar(): Char? = if (chars.isEmpty()) null else chars[chars.length - 1]
 
+    /**
+     * Voice Keyboard: the word typed so far, key by key (empty at the start of a word). The touch-habit
+     * step weighs the next tap's keys by the dictionary words that continue it ([PrefixLetterOdds]).
+     */
+    @Synchronized
+    fun currentWord(): String = chars.toString()
+
     /** Forget everything — the composing word ended or the editor state changed underneath us. */
     @Synchronized
     fun reset() {
