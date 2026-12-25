@@ -2091,7 +2091,9 @@ class LatinLanguageProvider(context: Context) : SpellingProvider, SuggestionProv
                     text = text,
                     confidence = 1.0,
                     isEligibleForAutoCommit = autoCorrectOn && learnedFix.count >= PersonalFixModel.AUTO_AFTER &&
-                        (word.length >= 3 || learnedFix.count >= 3),
+                        (word.length >= 3 || learnedFix.count >= 3) &&
+                        // Voice Keyboard: a learned fix the person took back twice is a blocked one too.
+                        !PersonalFixes.current().isBlocked(word.toString(), learnedFix.fix),
                     sourceProvider = this,
                     isLearned = true,
                 ),

@@ -5050,6 +5050,12 @@ object DictateController {
                 // sent (the model improvises), the answer is bounded and steady, and an answer that does not
                 // look like a cleaned version of the input is thrown away for the raw text.
                 if (!dev.patrickgold.florisboard.vk.learning.VkCleanup.shouldClean(text)) continue
+                // Nothing for cleanup to do: skip the round trip to the server (about 1.7 s on a short clip).
+                if (dev.patrickgold.florisboard.vk.learning.VkCleanup.nothingToClean(text)) {
+                    text = dev.patrickgold.florisboard.vk.learning.VkCleanup.tidy(text)
+                    dev.patrickgold.florisboard.vk.learning.VkLearning.noteCleanupMs(0L)
+                    continue
+                }
                 _state.value = UiState.Rewording(p.name ?: context.getString(R.string.dictate__status_rewording))
                 val input = text
                 val cleanupStarted = SystemClock.elapsedRealtime()

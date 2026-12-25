@@ -76,4 +76,27 @@ class VkCleanupTest {
         assertEquals("I visited Kama.", VkCleanup.dropEndings("I visited Kama.", e))
         assertEquals("See you. Kama.", VkCleanup.dropEndings("See you. Kama.", emptyList()))
     }
+
+    @Test
+    fun `a short clean transcription skips cleanup`() {
+        assertTrue(VkCleanup.nothingToClean("I'll be there in ten minutes."))
+        assertTrue(VkCleanup.nothingToClean("Did you get the package?"))
+    }
+
+    @Test
+    fun `fillers, repeats, long text and loose starts still go to cleanup`() {
+        assertFalse(VkCleanup.nothingToClean("Um I'll be there soon."))
+        assertFalse(VkCleanup.nothingToClean("I'll be be there soon."))
+        assertFalse(VkCleanup.nothingToClean("Like I said, tomorrow."))
+        assertFalse(VkCleanup.nothingToClean("It was, you know, fine."))
+        assertFalse(VkCleanup.nothingToClean("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen"))
+        assertFalse(VkCleanup.nothingToClean("   "))
+    }
+
+    @Test
+    fun `tidy only capitalises the first letter`() {
+        assertEquals("On my way.", VkCleanup.tidy("on my way."))
+        assertEquals("On my way", VkCleanup.tidy("On my way"))
+        assertEquals("\"Ok\" then", VkCleanup.tidy(" \"ok\" then "))
+    }
 }

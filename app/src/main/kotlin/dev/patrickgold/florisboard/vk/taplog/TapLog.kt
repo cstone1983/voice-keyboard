@@ -61,6 +61,8 @@ object TapLog {
     const val FORMAT = 1
     const val PAUSE_MS = 60L * 60 * 1000
     const val SNAPSHOT_CHARS = 4000
+    /** The most suggestion-bar words written per line ([suggestionBar]). */
+    const val BAR_WORDS = 5
     private const val IDLE_MS = 2L * 60 * 1000
     private const val BATCH_MAX_AGE_MS = 2L * 60 * 1000
     private const val BATCH_MAX_CHARS = 48 * 1024
@@ -272,6 +274,7 @@ object TapLog {
     }
 
     private fun endSession(why: String) {
+        lastBar = null
         val s = session ?: return
         if (writable() === s) {
             snapshot(why)
@@ -302,6 +305,29 @@ object TapLog {
     fun beforeEditorAction(action: Int) {
         snapshot("action:$action")
         flush(upload = true)
+    }
+
+    /** The last bar written, so an unchanged bar is not written again. */
+    private var lastBar: String? = null
+
+    /**
+     * The suggestion bar now offers [words] (in bar order, at most [BAR_WORDS]) for the word being typed,
+     * [current] ("" between words, where the bar predicts the next one); [auto] is the index of the one
+     * Space would take, -1 for none. [clips] counts clipboard entries shown beside them, which are never
+     * written. Same rules as every other line: only in a field that may be recorded, and not while paused.
+     */
+    fun suggestionBar(current: String, words: List<String>, auto: Int, clips: Int) {
+        main.post {
+            if (writable() == null) return@post
+            val shown = words.take(BAR_WORDS)
+            val key = current + "\u0000" + shown.joinToString("\u0001") + "\u0000" + auto + "\u0000" + clips
+            if (key == lastBar) return@post
+            lastBar = key
+            val line = TapLogLine("bar", now()).put("w", current).put("c", shown)
+            if (auto in shown.indices) line.put("ac", auto)
+            if (clips > 0) line.put("clip", clips)
+            append(line.build())
+        }
     }
 
     /** A dictation was inserted, [length] characters before the cursor. */

@@ -81,6 +81,18 @@ class TapLogLine(kind: String, timeMs: Long) {
         return this
     }
 
+    /** A list of strings (the words the suggestion bar offered). */
+    fun put(k: String, v: List<String>): TapLogLine {
+        key(k)
+        sb.append('[')
+        v.forEachIndexed { i, w ->
+            if (i > 0) sb.append(',')
+            quote(sb, w)
+        }
+        sb.append(']')
+        return this
+    }
+
     /** A nested object already written as JSON (the settings snapshot). */
     fun putRaw(k: String, json: String): TapLogLine {
         key(k)

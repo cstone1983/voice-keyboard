@@ -41,6 +41,8 @@ class LookBackControllerTest {
             fixes[window.target.text.lowercase()]?.let { LookBackText.matchCase(it, window.target.text) }
         override fun onChanged(inserted: String, replaced: String) { changed += inserted to replaced }
         override fun onPutBack(typed: String, wrong: String) { putBack += typed to wrong }
+        val joins = mutableMapOf("willi g" to "willing")
+        override fun joinSplit(first: String, second: String): String? = joins["$first $second"]
     }
 
     /** Types [words] the way the keyboard ends them: the word, then a space, then the word end. */
@@ -152,5 +154,46 @@ class LookBackControllerTest {
         assertEquals(5L, c.lastActivity.value)
         c.type(host, "do")
         assertTrue(c.lastActivity.value > 5L)
+    }
+
+    @Test
+    fun `a word cut by the space bar is joined when its second half ends`() {
+        val host = FakeHost()
+        val c = LookBackController(host)
+        c.type(host, "are", "you", "willi")
+        assertEquals("are you willi ", host.text)
+        c.type(host, "g")
+        assertEquals("are you willing ", host.text)
+        assertEquals(listOf("willing" to "willi g"), host.changed)
+        assertEquals(listOf("are", "you", "willing"), c.recent.value.map { it.text })
+        assertTrue(c.recent.value.last().changed)
+        // A backspace right away puts both halves back.
+        assertTrue(c.undoLast())
+        assertEquals("are you willi g ", host.text)
+    }
+
+    @Test
+    fun `the halves of the word as it stands are what count, after an autocorrect of the first`() {
+        val host = FakeHost()
+        val c = LookBackController(host)
+        c.type(host, "are", "you")
+        // Space turned "willi" into "will"; the typed half is still "willi".
+        host.text += "will "
+        c.noteWord(typed = "willi", shown = "will", eligible = true)
+        c.afterWordEnd()
+        c.type(host, "g")
+        assertEquals("are you willing ", host.text)
+    }
+
+    @Test
+    fun `words that were not typed key by key are never joined`() {
+        val host = FakeHost()
+        val c = LookBackController(host)
+        c.type(host, "are", "you")
+        host.text += "willi "
+        c.noteWord(typed = "willi", shown = "willi", eligible = false)
+        c.afterWordEnd()
+        c.type(host, "g")
+        assertEquals("are you willi g ", host.text)
     }
 }

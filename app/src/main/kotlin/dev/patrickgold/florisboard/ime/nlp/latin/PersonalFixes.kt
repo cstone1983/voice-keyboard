@@ -38,6 +38,9 @@ class PersonalFixModel {
         val t = typo.lowercase().trim()
         val f = fix.trim()
         if (t.isEmpty() || f.isEmpty() || t == f.lowercase()) return
+        // Voice Keyboard: a correction the person took back, or one removed for them, is never learned again
+        // by the back door of a hand fix (word review, Dec 25 2026).
+        if (blocked.containsKey(key(t, f.lowercase()))) return
         // Changing it back undoes the opposite lesson.
         fixes.remove(key(f.lowercase(), t))
         val k = key(t, f.lowercase())

@@ -2,6 +2,7 @@ package dev.patrickgold.florisboard.vk.taplog
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -66,5 +67,13 @@ class TapLogJsonTest {
         val set = obj["set"] as JsonObject
         assertEquals("true", set["ac"]!!.jsonPrimitive.content)
         assertEquals("a\nb", set["s\"x"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun `a list of words round-trips`() {
+        val obj = parse(TapLogLine("bar", 1).put("w", "wil").put("c", listOf("will", "willing", "it's \"ok\"")).put("ac", 0).build())
+        val words = obj["c"]!!.jsonArray.map { it.jsonPrimitive.content }
+        assertEquals(listOf("will", "willing", "it's \"ok\""), words)
+        assertEquals("wil", obj["w"]!!.jsonPrimitive.content)
     }
 }

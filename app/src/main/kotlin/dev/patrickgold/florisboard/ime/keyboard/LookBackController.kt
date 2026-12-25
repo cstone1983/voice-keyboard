@@ -48,6 +48,11 @@ class LookBackController(private val host: Host) {
         fun onChanged(inserted: String, replaced: String)
         /** The person put [typed] back over [wrong], a change they did not want. */
         fun onPutBack(typed: String, wrong: String)
+        /**
+         * The word [first] and [second] (as typed, one space apart) were cut from by a space-bar slip, or
+         * null to leave them ([dev.patrickgold.florisboard.ime.nlp.latin.SplitWordJoin]).
+         */
+        fun joinSplit(first: String, second: String): String? = null
     }
 
     /** One word in the recent-words bar. [changed] when the keyboard wrote something other than was typed. */
@@ -135,6 +140,7 @@ class LookBackController(private val host: Host) {
         val aligned = align(text, tokens)
         publish(aligned, tokens)
         if (aligned.isEmpty() || !host.mayChange() || host.appKey() in badApps) return
+        if (joinLastTwo(text, tokens, aligned)) return
         for (back in 1..2) {
             val k = aligned.size - 1 - back
             if (k < 0) break
@@ -166,6 +172,41 @@ class LookBackController(private val host: Host) {
         }
     }
 
+    /**
+     * The word just finished and the one before it, typed one space apart, as the two halves of a word the
+     * space bar cut: written back as that word, in one edit, with a backspace or a tap in the bar to undo it.
+     * Only words typed key by key, and only the pair that has just been completed.
+     */
+    private fun joinLastTwo(text: String, tokens: List<LookBackText.Token>, aligned: List<Aligned>): Boolean {
+        if (aligned.size < 2) return false
+        val (first, t1) = aligned[aligned.size - 2]
+        val (second, t2) = aligned[aligned.size - 1]
+        if (!first.eligible || !second.eligible) return false
+        if (t2 != tokens.size - 1 || t1 != t2 - 1) return false
+        if (text.substring(tokens[t1].end, tokens[t2].start) != " ") return false
+        val joined = host.joinSplit(first.typed, second.typed) ?: return false
+        val old = text.substring(tokens[t1].start, tokens[t2].end)
+        if (joined == old) return false
+        if (!writeSpan(text, tokens[t1].start, tokens[t2].end, joined)) return false
+        recs.removeLast()
+        recs.removeLast()
+        val rec = Rec(
+            id = nextId++,
+            shown = joined,
+            typed = "${first.typed} ${second.typed}",
+            eligible = false,
+            changed = true,
+        )
+        recs.addLast(rec)
+        host.onChanged(inserted = joined, replaced = old)
+        undoable = rec.id
+        host.textBeforeCursor(SNAPSHOT)?.let { now ->
+            val nowTokens = LookBackText.tokens(now)
+            publish(align(now, nowTokens), nowTokens)
+        }
+        return true
+    }
+
     /** Backspace right after the word end that made a change: put it back. True when it did. */
     fun undoLast(): Boolean {
         val id = undoable ?: return false
@@ -195,8 +236,13 @@ class LookBackController(private val host: Host) {
     }
 
     /** Writes [replacement] over [target] as one edit of the tail, and checks the editor took it. */
-    private fun write(text: String, target: LookBackText.Token, replacement: String): Boolean {
-        val edit = LookBackText.edit(text, target, replacement)
+    private fun write(text: String, target: LookBackText.Token, replacement: String): Boolean =
+        writeSpan(text, target.start, target.end, replacement)
+
+    /** Writes [replacement] over text[[start], [end]) as one edit of the tail, and checks the editor took it. */
+    private fun writeSpan(text: String, start: Int, end: Int, replacement: String): Boolean {
+        val oldTail = text.substring(start)
+        val edit = LookBackText.Edit(deleteCount = oldTail.length, oldTail = oldTail, text = replacement + text.substring(end))
         if (edit.deleteCount > MAX_TAIL) return false
         if (!host.replaceBeforeCursor(edit.deleteCount, edit.text)) return false
         val back = host.textBeforeCursor(edit.text.length)

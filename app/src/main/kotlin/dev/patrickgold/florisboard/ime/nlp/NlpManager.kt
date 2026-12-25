@@ -842,8 +842,24 @@ class NlpManager(context: Context) {
                 else -> emptyList()
             }
             activeCandidates = candidates
+            vkLogBar(candidates)
             autoExpandCollapseSmartbarActions(candidates, NlpInlineAutofill.suggestions.value)
         }
+    }
+
+    /**
+     * Voice Keyboard: what the bar offers goes into the tap log (docs/tap-log.md, `bar`), so prediction can
+     * be judged on what was actually shown. Words only: a clipboard entry is counted, never written.
+     */
+    private fun vkLogBar(candidates: List<SuggestionCandidate>) {
+        val words = candidates.filter { it !is ClipboardSuggestionCandidate }
+        val clips = candidates.size - words.size
+        dev.patrickgold.florisboard.vk.taplog.TapLog.suggestionBar(
+            current = editorInstance.activeContent.currentWordText,
+            words = words.map { it.text.toString() },
+            auto = words.indexOfFirst { it.isEligibleForAutoCommit },
+            clips = clips,
+        )
     }
 
     fun autoExpandCollapseSmartbarActions(list1: List<*>?, list2: List<*>?) {

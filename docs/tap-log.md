@@ -40,6 +40,7 @@ from the keyboard's top left corner.
 | `sync` | The text window, when a change could not be read as one edit | `at` offset, `text`, `s`, `en` |
 | `gap` | The text is unknown until the next `sync` | |
 | `snap` | The field's text | `why` (`start`, `action:N` before Send/Go, `hide`, `leave`, `switch`, `restart`, `idle`, `pause`, `cleared` = the app emptied the field, `part` then true), `at`, `cur` cursor in `text`, `text`, `cut` |
+| `bar` | The suggestion bar changed (from the first build after 6.4.0.70) | `w` the word being typed ("" between words, where the bar predicts the next one), `c` the words offered in bar order (at most 5), `ac` index of the one Space would take (absent: none), `clip` clipboard entries shown beside them (their text is never written). Written only when the bar differs from the last one written in the field |
 | `mark` | Something with no tap | `what` (`dict` = a dictation was inserted), `n` |
 | `end` | The field ended | `why` |
 

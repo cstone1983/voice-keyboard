@@ -94,7 +94,8 @@ object AutoCommitGate {
     }
 
     /**
-     * Voice Keyboard: the most letters a silent correction may drop from what was typed.
+     * Voice Keyboard: the most doubled letters a silent correction may drop from what was typed; any other
+     * dropped letter keeps a correction in the strip ([lengthAllows]).
      *
      * Measured on the tap log (Dec 13 to 20 2026): corrections that kept the length were taken back 12 % of
      * the time, those that dropped one letter 50 %, and those that dropped three or more, or turned a word of
@@ -110,16 +111,41 @@ object AutoCommitGate {
     const val MAX_FRAGMENT = 2
 
     /**
-     * True when [correction] may silently replace [typed] as far as length goes: it is not
-     * [MAX_SHRINK] + 1 or more letters shorter, and a word of [FRAGMENT_FROM] letters or more does not turn
-     * into a fragment of [MAX_FRAGMENT] letters or fewer. Only letters count, so an apostrophe added
-     * ("dont" → "don't") or a space ("thisbis" → "this is") never counts against a correction.
+     * True when [correction] may silently replace [typed] as far as length goes: nothing dropped, or only
+     * letters that doubled their neighbour ("youu" → "you", "thhe" → "the"), at most [MAX_SHRINK] of them;
+     * and a word of [FRAGMENT_FROM] letters or more never turns into a fragment of [MAX_FRAGMENT] letters or
+     * fewer. Only letters count, so an apostrophe added ("dont" → "don't") or a space ("thisbis" →
+     * "this is") never counts against a correction.
+     *
+     * Any other drop stays in the strip, one tap away. Tap log, Dec 20 to 25 2026 (6.4.0.70): corrections
+     * that dropped one letter were taken back 9 times out of 14, and the dropped letter was usually a word
+     * of its own run on ("whati" → "what", "uknow" → "know") or part of a word cut by a space-bar slip.
      */
     fun lengthAllows(typed: CharSequence, correction: CharSequence): Boolean {
         val t = typed.count { it.isLetter() }
         val c = correction.count { it.isLetter() }
-        if (t - c > MAX_SHRINK) return false
         if (t >= FRAGMENT_FROM && c <= MAX_FRAGMENT) return false
-        return true
+        if (t <= c) return true
+        if (t - c > MAX_SHRINK) return false
+        return onlyDoubledLettersDropped(typed, correction)
+    }
+
+    /**
+     * True when [correction]'s letters are [typed]'s with nothing but doubled letters taken out: each letter
+     * dropped repeats the one before or after it (case ignored).
+     */
+    internal fun onlyDoubledLettersDropped(typed: CharSequence, correction: CharSequence): Boolean {
+        val a = typed.filter { it.isLetter() }.toString().lowercase()
+        val b = correction.filter { it.isLetter() }.toString().lowercase()
+        var j = 0
+        for (i in a.indices) {
+            if (j < b.length && a[i] == b[j]) {
+                j++
+                continue
+            }
+            val doubled = (i > 0 && a[i - 1] == a[i]) || (i + 1 < a.length && a[i + 1] == a[i])
+            if (!doubled) return false
+        }
+        return j == b.length
     }
 }

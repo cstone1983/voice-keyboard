@@ -88,6 +88,17 @@ class MistakeLearningTest {
     }
 
     @Test
+    fun `a blocked correction is not learned again from a hand fix`() {
+        val m = PersonalFixModel()
+        m.noteBlocked("id", "is")
+        repeat(3) { m.noteFix("id", "is") }
+        assertNull(m.fixFor("id"))
+        // Another fix for the same typo still counts.
+        m.noteFix("id", "I'd")
+        assertTrue(m.fixFor("id")?.fix == "I'd")
+    }
+
+    @Test
     fun `keys mixed up often read as nearer`() {
         val m = PersonalFixModel()
         assertEquals(1f, m.distanceFactor('b', 'v'))

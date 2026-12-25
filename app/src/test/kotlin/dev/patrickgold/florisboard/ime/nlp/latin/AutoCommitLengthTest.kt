@@ -16,10 +16,31 @@ import kotlin.test.assertTrue
 
 class AutoCommitLengthTest {
     @Test
-    fun `same-length and one- or two-letter-shorter corrections may be swapped in`() {
+    fun `same-length corrections and dropped doubled letters may be swapped in`() {
         assertTrue(AutoCommitGate.lengthAllows("teh", "the"))
-        assertTrue(AutoCommitGate.lengthAllows("thew", "the"))
-        assertTrue(AutoCommitGate.lengthAllows("thsee", "the"))
+        assertTrue(AutoCommitGate.lengthAllows("youu", "you"))
+        assertTrue(AutoCommitGate.lengthAllows("thhe", "the"))
+        assertTrue(AutoCommitGate.lengthAllows("woulld", "would"))
+        assertFalse(AutoCommitGate.lengthAllows("helllllo", "hello"))
+        assertTrue(AutoCommitGate.lengthAllows("helllo", "hello"))
+    }
+
+    @Test
+    fun `any other dropped letter is left to the strip`() {
+        // Tap log Dec 20 to 25: one-letter drops were taken back 9 times out of 14.
+        assertFalse(AutoCommitGate.lengthAllows("whati", "what"))
+        assertFalse(AutoCommitGate.lengthAllows("uknow", "know"))
+        assertFalse(AutoCommitGate.lengthAllows("thew", "the"))
+        assertFalse(AutoCommitGate.lengthAllows("willi", "will"))
+        assertFalse(AutoCommitGate.lengthAllows("comme", "come"))
+        assertFalse(AutoCommitGate.lengthAllows("thsee", "the"))
+    }
+
+    @Test
+    fun `only doubled letters count as doubled`() {
+        assertTrue(AutoCommitGate.onlyDoubledLettersDropped("lettter", "letter"))
+        assertFalse(AutoCommitGate.onlyDoubledLettersDropped("lettxer", "letter"))
+        assertFalse(AutoCommitGate.onlyDoubledLettersDropped("sureu", "sure"))
     }
 
     @Test
@@ -32,9 +53,8 @@ class AutoCommitLengthTest {
     fun `a word of four letters or more never turns into a two-letter fragment`() {
         assertFalse(AutoCommitGate.lengthAllows("exsm", "ex"))
         assertFalse(AutoCommitGate.lengthAllows("wass", "wa"))
-        // Three letters to two is an ordinary slip.
-        assertTrue(AutoCommitGate.lengthAllows("tob", "to"))
         assertTrue(AutoCommitGate.lengthAllows("ot", "to"))
+        assertTrue(AutoCommitGate.lengthAllows("too", "to"))
     }
 
     @Test

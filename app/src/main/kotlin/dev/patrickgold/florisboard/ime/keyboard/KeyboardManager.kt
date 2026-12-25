@@ -176,6 +176,16 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
             dev.patrickgold.florisboard.ime.nlp.latin.PersonalFixes.current().noteRejection(typed, wrong)
             scope.launch(Dispatchers.IO) { dev.patrickgold.florisboard.ime.nlp.latin.PersonalFixes.save() }
         }
+        override fun joinSplit(first: String, second: String): String? {
+            // Same switch as the Space autocorrect: a join is a correction made without asking.
+            if (!prefs.suggestion.autoCorrect.get()) return null
+            val dict = dev.patrickgold.florisboard.ime.nlp.latin.PrefixLetterOdds.current ?: return null
+            val joined = dev.patrickgold.florisboard.ime.nlp.latin.SplitWordJoin.join(first, second) { dict.freqOf(it) }
+                ?: return null
+            // Put back twice: never again for these two halves.
+            if (dev.patrickgold.florisboard.ime.nlp.latin.PersonalFixes.current().isBlocked("$first $second", joined)) return null
+            return joined
+        }
     })
 
     /**
@@ -771,6 +781,9 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
         // Read before the commit — afterwards the editor holds the corrected word and the typed one is
         // gone for good.
         val replaced = editorInstance.textCompletionWouldReplace()
+        val replacedStart = editorInstance.activeContent.selection.let { sel ->
+            if (sel.isValid) sel.start - replaced.length else -1
+        }
         if (!vkNoLearningHere()) {
             // Voice Keyboard: the taps of the typed word were aimed at the letters of the correction —
             // learned once the correction stands, not if it is taken back with a backspace.
@@ -783,6 +796,17 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
         TapLog.withCause("ac") { commitCandidate(candidate, byUser = false) }
         val inserted = candidate.text.toString()
         nlpManager.countWordUse(inserted)
+        vkLastPlaced = if (replaced.isNotEmpty() && replaced != inserted && replacedStart >= 0) {
+            dev.patrickgold.florisboard.ime.nlp.latin.RetypedCorrection.Placed(
+                inserted = inserted,
+                replaced = replaced,
+                start = replacedStart,
+                app = editorInstance.activeInfo.packageName.orEmpty(),
+                atMs = System.currentTimeMillis(),
+            )
+        } else {
+            null
+        }
         if (replaced.isNotEmpty() && replaced != inserted) {
             vkRecentAutoCorrections.addLast(AutoCorrection(inserted = inserted, replaced = replaced))
             while (vkRecentAutoCorrections.size > 20) vkRecentAutoCorrections.removeFirst()
@@ -823,7 +847,15 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
      */
     private fun endOfWord(): SuggestionCandidate? {
         vkConfirmPendingUndo()
-        val candidate = nlpManager.getAutoCommitCandidate(editorInstance.activeContent.composingText)
+        var candidate = nlpManager.getAutoCommitCandidate(editorInstance.activeContent.composingText)
+        // Voice Keyboard: the word was retyped over a correction just made here — taken back, so Space
+        // leaves it as typed this time and the undo counts (blocked from the second time).
+        var retyped = false
+        if (candidate != null && vkIsRetypeOfCorrection(candidate.text.toString())) {
+            vkNoteRetypedCorrection()
+            candidate = null
+            retyped = true
+        }
         vkNoteEditWindow(candidate?.text?.toString())
         // Voice Keyboard: look-back remembers what was typed and what now stands. Only a word typed key by
         // key may ever be changed by it.
@@ -831,7 +863,8 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
         lookBack.noteWord(
             typed = typedWord,
             shown = candidate?.text?.toString() ?: typedWord,
-            eligible = TouchTrace.wasFullyTyped(typedWord),
+            // …and a word just retyped over a correction is not for look-back to change back either.
+            eligible = TouchTrace.wasFullyTyped(typedWord) && !retyped,
         )
         if (candidate != null) {
             commitAutoCorrection(candidate)
@@ -1127,6 +1160,41 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
      * user made and does not want undone by a backspace they meant for the letter before it.
      */
     private data class AutoCorrection(val inserted: String, val replaced: String)
+
+    /** Voice Keyboard: the last Space correction and where it went ([RetypedCorrection]). */
+    private var vkLastPlaced: dev.patrickgold.florisboard.ime.nlp.latin.RetypedCorrection.Placed? = null
+
+    /** True when [candidate] would redo the last Space correction over the word the person retyped. */
+    private fun vkIsRetypeOfCorrection(candidate: String): Boolean {
+        val content = editorInstance.activeContent
+        val sel = content.selection
+        if (!sel.isValid) return false
+        return dev.patrickgold.florisboard.ime.nlp.latin.RetypedCorrection.isRetype(
+            placed = vkLastPlaced,
+            app = editorInstance.activeInfo.packageName.orEmpty(),
+            nowMs = System.currentTimeMillis(),
+            textBeforeCursor = content.textBeforeSelection,
+            cursor = sel.start,
+            composing = content.composingText,
+            candidate = candidate,
+        )
+    }
+
+    /**
+     * The person took the last Space correction back by retyping the word: counted like a backspace undo
+     * that stood ([vkConfirmPendingUndo]), and dropped from the recent corrections so the window compare at
+     * this word end does not count the same undo a second time.
+     */
+    private fun vkNoteRetypedCorrection() {
+        val placed = vkLastPlaced ?: return
+        vkLastPlaced = null
+        val typed = placed.replaced.trim()
+        val wrong = placed.inserted.trim()
+        vkRecentAutoCorrections.removeAll { it.inserted.trim().equals(wrong, ignoreCase = true) && it.replaced.trim().equals(typed, ignoreCase = true) }
+        if (vkNoLearningHere()) return
+        dev.patrickgold.florisboard.ime.nlp.latin.PersonalFixes.current().noteRejection(typed, wrong)
+        scope.launch(Dispatchers.IO) { dev.patrickgold.florisboard.ime.nlp.latin.PersonalFixes.save() }
+    }
 
     // ---- Voice Keyboard: fixes made by hand, anywhere in the last few dozen words --------------------
 
