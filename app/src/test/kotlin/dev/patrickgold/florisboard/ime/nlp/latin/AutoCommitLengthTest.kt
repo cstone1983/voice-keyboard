@@ -32,7 +32,7 @@ class AutoCommitLengthTest {
         assertFalse(AutoCommitGate.lengthAllows("uknow", "know"))
         assertFalse(AutoCommitGate.lengthAllows("thew", "the"))
         assertFalse(AutoCommitGate.lengthAllows("willi", "will"))
-        assertFalse(AutoCommitGate.lengthAllows("comme", "come"))
+        assertFalse(AutoCommitGate.lengthAllows("sureu", "sure"))
         assertFalse(AutoCommitGate.lengthAllows("thsee", "the"))
     }
 

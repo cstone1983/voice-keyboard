@@ -125,7 +125,9 @@ object AutoCommitGate {
         val t = typed.count { it.isLetter() }
         val c = correction.count { it.isLetter() }
         if (t >= FRAGMENT_FROM && c <= MAX_FRAGMENT) return false
-        if (t <= c) return true
+        // A letter that turns into a space ("thisbis" → "this is") is a split, not a drop.
+        val spaces = correction.trim().count { it == ' ' }
+        if (t <= c + spaces) return true
         if (t - c > MAX_SHRINK) return false
         return onlyDoubledLettersDropped(typed, correction)
     }
